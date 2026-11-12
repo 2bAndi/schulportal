@@ -107,7 +107,8 @@ Alle Befehle auf dem Server in `/opt/schulblick` mit `sudo`.
 | Sofort abrufen | `docker compose run --rm worker schulblick sync` |
 | Log des Abrufs | `docker compose logs -f worker` |
 | Letzte Abrufe | `docker compose exec worker sqlite3 -column /data/schulblick.db "SELECT area, ok, message, finished_at FROM sync_runs ORDER BY id DESC LIMIT 6"` |
-| Portal-Passwort geändert | `secrets/sph_credentials` anpassen, `docker compose restart worker` |
+| Portal-Passwort geändert | App → „Zugangsdaten ändern“ (`/zugang`); alternativ `secrets/sph_credentials` |
+| Abruf nach Störung neu anstoßen | App → „Jetzt erneut versuchen“, oder `docker compose run --rm worker schulblick check-login` |
 | KI-Schlüssel setzen | `bash deploy/ki-schluessel.sh` |
 | KI sofort laufen lassen | `docker compose exec worker schulblick ai-run` |
 | Morgenübersicht neu schreiben | `docker compose exec worker schulblick ai-digest --neu` |
@@ -143,6 +144,7 @@ Auf dem Server: `sudo cp -r /tmp/schulblick-neu/* /opt/schulblick/ && cd /opt/sc
 | 24.10.2026 | Morgenübersicht eingeklappt beim Aufruf, als Stichpunkte statt Fließtext |
 | 02.11.2026 | Hintergrund hell/dunkel umschaltbar, pro Gerät |
 | 02.11.2026 | Blöcke einklappbar und per Sprungmarken umsortierbar, gespeichert pro Konto |
+| 12.11.2026 | Nach abgelehnten Zugangsdaten alle 4 h ein neuer Versuch; Eltern können neu anstoßen oder Zugangsdaten in der App ändern |
 | 02.11.2026 | Nachhilfe-Zugang für Melissa: Boje und Lotte; Hausaufgaben, Arbeiten, Stundenpläne, Kalender inkl. Familienterminen dieser Kinder; darf eigene Termine eintragen |
 
 ## 8. Verlauf
@@ -171,7 +173,7 @@ Erster erfolgreicher Abruf am 23.10.: alle fünf Bereiche OK, 3 Kinder erkannt, 
 - Container laufen als uid 10001: `config/` braucht `755`, `family.toml` `644`.
 - Portal-Benutzername ist groß-/kleinschreibungsempfindlich: klein schreiben, ohne Schulnummer.
 - SQLite war anfangs nicht thread-sicher eingebunden; behoben.
-- Bei abgelehnten Portal-Zugangsdaten hört der worker auf (Schutz vor Kontosperre), bis sich die Secret-Datei ändert.
+- Bei abgelehnten Portal-Zugangsdaten pausiert der worker (Schutz vor Kontosperre). Am 9.11.2026 führte eine Störung im Portal so zu drei Tagen Pause; seitdem neuer Versuch alle 4 Stunden, Knöpfe für die Eltern und Passwortänderung in der App.
 - Docker Compose startet nicht, wenn `secrets/anthropic_key` fehlt; `update.sh` legt sie leer an.
 - Für `family` muss ein expliziter A-Record auf `212.227.82.248` zeigen, sonst greift der Wildcard-Eintrag.
 - Windows-Zeilenenden in Skripten vor dem Ausführen entfernen: `sed -i 's/\r$//' deploy/*.sh`.

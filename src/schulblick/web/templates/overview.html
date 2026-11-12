@@ -29,7 +29,20 @@
 {% include "_tabs.html" %}
 
 {% if ov.portal_block %}
-<div class="alert crit" role="alert">{{ ov.portal_block }}</div>
+<div class="alert crit blockmsg" role="alert">
+  <p>{{ ov.portal_block.text }}
+  {% if ov.sync_requested %}<b>Neuer Versuch läuft</b> – in etwa einer Minute die Seite neu laden.
+  {% elif ov.portal_block.retry_at %}Nächster automatischer Versuch: {{ ov.portal_block.retry_at }}.{% endif %}</p>
+  <div class="actions">
+    {% if not ov.sync_requested %}
+    <form method="post" action="/abruf/erneut"><button class="btn-primary" type="submit">Jetzt erneut versuchen</button></form>
+    {% endif %}
+    <a class="btn-link" href="/zugang">Zugangsdaten ändern</a>
+  </div>
+  <p class="note">Tipp: Erst im Browser beim Schulportal anmelden. Klappt das mit dem bisherigen Passwort, war es eine Störung im Portal – dann „Jetzt erneut versuchen“.</p>
+</div>
+{% elif ov.sync_requested %}
+<div class="alert ok" role="status">Abruf angestoßen – in etwa einer Minute die Seite neu laden.</div>
 {% endif %}
 {% if not ov.kids %}
 <div class="alert warn">Noch keine Daten. Der erste Abruf aus dem Schulportal läuft gleich nach dem Start des Abrufdienstes.</div>
@@ -226,6 +239,7 @@
     <tbody>{% for s in ov.status %}<tr><td>{{ s.area }}</td><td>{{ s.last_ok }}</td><td class="{{ 'ok' if s.ok else 'bad' }}">{{ s.message }}</td></tr>{% endfor %}
     {% if ov.ai_status %}{% set a = ov.ai_status %}<tr><td>KI-Zusammenfassung</td><td>{{ a.last_ok }}</td><td class="{{ 'bad' if a.error else 'ok' }}">{% if a.error %}{{ a.error }} · {% endif %}heute {{ a.calls }} von {{ a.limit }} Aufrufen, {{ a.tokens_in + a.tokens_out }} Tokens</td></tr>{% endif %}</tbody>
   </table></div>
+  <p class="note"><a href="/zugang">Zugangsdaten zum Schulportal ändern</a></p>
 {% endmacro %}
 
 {% set TITLE = {'neu': t_neu, 'tage': t_tage, 'hausaufgaben': t_hausaufgaben, 'arbeiten': t_arbeiten, 'vertretungsplan': t_vertretungsplan, 'nachrichten': t_nachrichten, 'anwesenheit': t_anwesenheit, 'stundenplan': t_stundenplan, 'status': t_status} %}

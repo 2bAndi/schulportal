@@ -6,11 +6,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     TZ=Europe/Berlin \
     SCHULBLICK_DB=/data/schulblick.db \
     SCHULBLICK_CONFIG=/config/family.toml \
-    SCHULBLICK_SPH_SECRET=/run/secrets/sph_credentials
+    SCHULBLICK_SPH_SECRET=/run/secrets/sph_credentials \
+    SCHULBLICK_STATE=/state
 
 RUN apt-get update && apt-get install -y --no-install-recommends tzdata sqlite3 && rm -rf /var/lib/apt/lists/* \
  && groupadd --gid 10001 schulblick && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin schulblick \
- && mkdir -p /data /config && chown 10001:10001 /data
+ && mkdir -p /data /config /state && chown 10001:10001 /data /state && chmod 700 /state
 
 WORKDIR /app
 COPY pyproject.toml ./

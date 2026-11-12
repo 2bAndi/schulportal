@@ -99,7 +99,9 @@ def cmd_check_login(_args) -> int:
     from .sph.client import SPHClient
 
     settings = get_settings()
-    username, password = read_sph_credentials(settings.sph_secret_path)
+    from .portal_access import credentials_path
+
+    username, password = read_sph_credentials(credentials_path(settings.sph_secret_path))
     client = SPHClient(settings.school_id, username, password)
     try:
         client.login()
@@ -125,9 +127,10 @@ def cmd_sync(args) -> int:
 
         client = FixtureClient(args.fixtures)
     else:
+        from .portal_access import credentials_path
         from .sph.client import SPHClient
 
-        username, password = read_sph_credentials(settings.sph_secret_path)
+        username, password = read_sph_credentials(credentials_path(settings.sph_secret_path))
         client = SPHClient(settings.school_id, username, password)
     areas = tuple(args.areas) or Syncer.AREAS
     try:

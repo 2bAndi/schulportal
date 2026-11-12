@@ -237,7 +237,7 @@ h2 small a { color: var(--chalk); }
 .evform { padding: 18px; display: grid; gap: 14px; }
 .evform label { display: grid; gap: 5px; font-size: .88rem; font-weight: 700; }
 .evform label small { font-weight: 400; color: var(--muted); }
-.evform input, .evform textarea, .sub input { font: inherit; font-weight: 400; padding: 9px 11px; border: 1px solid var(--line);
+.evform input, .evform textarea, .sub input, .sub .evform input { font: inherit; font-weight: 400; padding: 9px 11px; border: 1px solid var(--line);
   border-radius: 8px; background: var(--bg); color: var(--ink); width: 100%; min-width: 0; }
 .evform textarea { resize: vertical; }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
@@ -328,3 +328,10 @@ nav.jump.arranging .jump-links a:focus-visible { outline: 2px solid var(--chalk)
 .attc:has(> details[open]) { grid-column: 1 / -1; }
 .attc td.openexc { color: var(--crit); font-weight: 700; }
 .attc:has(> details[open]) .stats { grid-template-columns: repeat(auto-fit, minmax(150px, max-content)); column-gap: 40px; }
+
+/* ---------------------------------------------------------------- paused portal access */
+.blockmsg { display: grid; gap: 10px; }
+.blockmsg p { margin: 0; }
+.blockmsg .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.blockmsg .actions form { margin: 0; }
+.blockmsg .note { color: inherit; opacity: .8; }

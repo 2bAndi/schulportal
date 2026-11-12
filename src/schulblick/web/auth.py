@@ -152,6 +152,15 @@ def check_credentials(conn: sqlite3.Connection, settings: Settings, username: st
     return LoginResult(_row_to_user(row))
 
 
+def verify_password(conn: sqlite3.Connection, user_id: int, password: str) -> bool:
+    """Re-check the logged-in user's own password before a sensitive change."""
+    row = conn.execute("SELECT password_hash FROM users WHERE id=?", (user_id,)).fetchone()
+    try:
+        return row is not None and bool(row["password_hash"]) and _hasher.verify(row["password_hash"], password)
+    except (VerificationError, InvalidHashError):
+        return False
+
+
 def _token_hash(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 

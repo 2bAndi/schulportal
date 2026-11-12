@@ -1,4 +1,5 @@
 import os
+from schulblick import db
 from pathlib import Path
 
 import pytest
@@ -156,3 +157,42 @@ def test_successful_sync_lifts_portal_block(app_client):
     Syncer(settings, conn, FixtureClient(Path("tests/fixtures"))).run(("substitutions",))
     assert conn.execute("SELECT 1 FROM meta WHERE key='portal_block'").fetchone() is None
     assert "Elternkontos abgelehnt" not in app_client.get("/").text
+
+
+def test_parent_notice_buttons_and_credentials_page(app_client, tmp_path, monkeypatch):
+    from schulblick import portal_access as PA
+    from schulblick.config import load_settings
+
+    monkeypatch.setenv("SCHULBLICK_STATE", str(tmp_path / "state"))
+    settings = load_settings(os.environ["SCHULBLICK_CONFIG"])
+    conn = db.connect(settings.db_path)
+    PA.block_credentials(conn, 1.0, "portal rejected the parent credentials")
+    H = {"origin": "http://testserver"}
+    assert login(app_client, "papa", "papa-passwort").status_code == 303
+    html = app_client.get("/").text
+    assert "Jetzt erneut versuchen" in html and 'href="/zugang"' in html and "Nächster automatischer Versuch" in html
+
+    r = app_client.post("/abruf/erneut", headers=H, follow_redirects=False)
+    assert r.status_code == 303 and PA.get_meta(conn, PA.SYNC_REQUEST)
+    assert "Neuer Versuch läuft" in app_client.get("/").text
+
+    # wrong own password: nothing is parked
+    PA.ensure_keypair(conn)
+    r = app_client.post("/zugang", data={"username": "neu", "password": "x", "confirm": "falsch"}, headers=H)
+    assert r.status_code == 400 and PA.get_meta(conn, PA.PENDING) is None
+    r = app_client.post("/zugang", data={"username": "Neu.Name", "password": "geheim", "confirm": "papa-passwort"},
+                        headers=H, follow_redirects=False)
+    assert r.status_code == 303 and "geheim" not in PA.get_meta(conn, PA.PENDING)
+    assert "werden gerade am Schulportal geprüft" in app_client.get("/zugang").text
+
+
+def test_children_cannot_touch_portal_access(app_client):
+    from schulblick import portal_access as PA
+    from schulblick.config import load_settings
+
+    conn = db.connect(load_settings(os.environ["SCHULBLICK_CONFIG"]).db_path)
+    assert login(app_client, "lena", "lena-passwort").status_code == 303
+    H = {"origin": "http://testserver"}
+    app_client.post("/abruf/erneut", headers=H)
+    assert PA.get_meta(conn, PA.SYNC_REQUEST) is None
+    assert app_client.get("/zugang", follow_redirects=False).status_code == 303

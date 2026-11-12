@@ -42,21 +42,36 @@ BLOCKS: list[tuple[str, str]] = [
 BLOCK_KEYS = [k for k, _ in BLOCKS]
 
 
-def describe_block(value: str, tz) -> str:
-    """German text for the parents' notice from meta.portal_block ("kind|detail|error")."""
-    kind, _, rest = value.partition("|")
-    if kind == "credentials":
-        return ("Das Schulportal hat die Zugangsdaten des Elternkontos abgelehnt, deshalb ist der Abruf angehalten. "
-                "Bitte im Browser anmelden: Klappt es, auf dem Server einmal "
-                "„docker compose run --rm worker schulblick check-login“ ausführen; sonst das Passwort in "
-                "secrets/sph_credentials anpassen.")
-    if kind == "locked":
-        try:
-            until = datetime.fromisoformat(rest.split("|")[0]).astimezone(tz).strftime("%H:%M")
-        except ValueError:
-            until = "später"
-        return f"Das Elternkonto ist im Schulportal vorübergehend gesperrt. Neuer Versuch ab {until} Uhr."
-    return "Der Abruf aus dem Schulportal ist angehalten."
+def describe_block(value: str, tz) -> dict:
+    """Parents' notice for meta.portal_block: text, next automatic try and the kind of pause."""
+    from ..portal_access import parse_block
+
+    block = parse_block(value) or {"kind": "", "retry_at": None, "since": None}
+
+    def local(dt):
+        if dt is None:
+            return None
+        loc = dt.astimezone(tz)
+        today = datetime.now(tz).date()
+        day = "heute" if loc.date() == today else ("morgen" if loc.date() == today + timedelta(days=1)
+                                                   else loc.strftime("am %d.%m."))
+        return f"{day} um {loc:%H:%M} Uhr"
+
+    if block["kind"] == "credentials":
+        text = "Das Schulportal hat die Zugangsdaten des Elternkontos abgelehnt, deshalb ist der Abruf angehalten."
+        if block["since"]:
+            text = (f"Das Schulportal hat die Zugangsdaten des Elternkontos {local(block['since'])} abgelehnt, "
+                    "deshalb ist der Abruf angehalten.")
+    elif block["kind"] == "locked":
+        text = "Das Elternkonto ist im Schulportal vorübergehend gesperrt."
+    else:
+        text = "Der Abruf aus dem Schulportal ist angehalten."
+    retry = block["retry_at"]
+    if retry is not None and retry <= datetime.now(timezone.utc):
+        retry_text = "beim nächsten planmäßigen Abruf"  # due; the worker tries at its next run
+    else:
+        retry_text = local(retry)
+    return {"kind": block["kind"], "text": text, "retry_at": retry_text}
 
 
 def load_layout(conn: sqlite3.Connection, user_id: int) -> dict:
@@ -166,7 +181,8 @@ class Overview:
     todos: list[dict] = field(default_factory=list)
     digest: dict | None = None
     ai_status: dict | None = None
-    portal_block: str | None = None
+    portal_block: dict | None = None
+    sync_requested: bool = False
     last_sync: str | None = None
     show_attendance: bool = True
     first_visit: bool = False
@@ -274,6 +290,8 @@ class OverviewBuilder:
             ov.ai_status = self._ai_status()
             row = self.conn.execute("SELECT value FROM meta WHERE key='portal_block'").fetchone()
             ov.portal_block = describe_block(row["value"], self.s.tz) if row else None
+            ov.sync_requested = self.conn.execute(
+                "SELECT 1 FROM meta WHERE key IN ('sync_request', 'credentials_pending')").fetchone() is not None
         row = self.conn.execute("SELECT MAX(finished_at) FROM sync_runs WHERE ok=1").fetchone()
         if row[0]:
             local = datetime.fromisoformat(row[0]).astimezone(self.s.tz)

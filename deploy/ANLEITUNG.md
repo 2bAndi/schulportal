@@ -104,9 +104,11 @@ Ohne Schlüssel bleibt `secrets/anthropic_key` leer und Schulblick läuft wie bi
 am Wochenende 08:05 und 18:05; Kalender und Anwesenheit täglich 05:30, Stundenpläne sonntags;
 Morgenübersicht (mit KI) täglich 06:15.
 
-**Wenn das Schulportal das Passwort ablehnt**, versucht der Abrufdienst es nicht weiter (sonst droht eine
-Kontosperre). Die Eltern-Ansicht zeigt dann oben einen roten Hinweis. Nach dem Korrigieren der Secret-Datei
-läuft er automatisch wieder an.
+**Wenn das Schulportal das Passwort ablehnt**, pausiert der Abrufdienst (sonst droht eine Kontosperre) und
+versucht es alle 4 Stunden einmal. Die Eltern-Ansicht zeigt oben einen roten Hinweis mit zwei Knöpfen:
+„Jetzt erneut versuchen“ (nach einer Störung im Portal) und „Zugangsdaten ändern“ (neues Passwort, wird sofort
+geprüft). Auf dem Server geht es weiterhin über `secrets/sph_credentials`; in der App geänderte Daten haben Vorrang
+und liegen im Volume `schulblick-state`.
 
 **Sicherung:** Die Datenbank wird jede Nacht um 03:30 in das Docker-Volume gesichert (7 Tage).
 Sie enthält nur Daten, die sich jederzeit neu aus dem Schulportal holen lassen, plus die Konten.

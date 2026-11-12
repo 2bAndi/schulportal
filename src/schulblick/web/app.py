@@ -17,6 +17,7 @@ from fastapi.templating import Jinja2Templates
 from .. import __version__, db, ics_import
 from ..config import Settings, get_settings
 from . import auth, calendar, family, views
+from .. import portal_access
 from .views import OverviewBuilder
 
 log = logging.getLogger("schulblick.web")
@@ -149,6 +150,58 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ov = OverviewBuilder(conn, settings, user, since).build()
         return templates.TemplateResponse(request, "overview.html", {"ov": ov, "version": __version__,
                                                                          "active": "uebersicht"})
+
+    # -- portal access: retry and new credentials (parents only) ---------------------------
+
+    @app.post("/abruf/erneut")
+    def retry_portal(request: Request, conn=Depends(get_conn)):
+        user = parent_or_none(request, conn)
+        if user is None:
+            return RedirectResponse("/", status_code=303)
+        portal_access.request_sync(conn, user.username)
+        return RedirectResponse("/", status_code=303)
+
+    def access_page(request, conn, user, errors=None, values=None, status_code=200):
+        return templates.TemplateResponse(request, "zugang.html", {
+            "user": user, "errors": errors or [], "values": values or {},
+            "result": portal_access.get_result(conn),
+            "pending": portal_access.get_meta(conn, portal_access.PENDING) is not None,
+            "ready": portal_access.public_key_available(conn),
+            "block": views.describe_block(portal_access.get_meta(conn, portal_access.BLOCK), settings.tz)
+            if portal_access.get_meta(conn, portal_access.BLOCK) else None,
+            "version": __version__}, status_code=status_code)
+
+    @app.get("/zugang", response_class=HTMLResponse)
+    def access_form(request: Request, conn=Depends(get_conn)):
+        user = parent_or_none(request, conn)
+        if user is None:
+            return RedirectResponse("/", status_code=303)
+        return access_page(request, conn, user)
+
+    @app.post("/zugang", response_class=HTMLResponse)
+    async def access_save(request: Request, conn=Depends(get_conn)):
+        user = parent_or_none(request, conn)
+        if user is None:
+            return RedirectResponse("/", status_code=303)
+        form = await request.form()
+        username = str(form.get("username") or "").strip().lower()
+        password = str(form.get("password") or "")
+        confirm = str(form.get("confirm") or "")
+        ip = request.client.host if request.client else ""
+        errors = []
+        if auth.is_throttled(conn, user.username, ip):
+            errors.append("Zu viele Versuche. Bitte in ein paar Minuten noch einmal.")
+        elif not auth.verify_password(conn, user.id, confirm):
+            auth.record_failure(conn, user.username, ip)
+            errors.append("Dein Schulblick-Passwort stimmt nicht.")
+        if not username or any(c.isspace() for c in username) or "\n" in password or not password:
+            errors.append("Bitte Benutzername und Passwort des Elternkontos angeben (Benutzername ohne Leerzeichen).")
+        if not portal_access.public_key_available(conn):
+            errors.append("Der Abrufdienst ist dafür noch nicht bereit. Bitte das Update auf dem Server einspielen.")
+        if errors:
+            return access_page(request, conn, user, errors, {"username": username}, status_code=400)
+        portal_access.seal_credentials(conn, username, password, user.username)
+        return RedirectResponse("/zugang", status_code=303)
 
     # -- overview layout (order and collapsed blocks, per user) ----------------------------
 

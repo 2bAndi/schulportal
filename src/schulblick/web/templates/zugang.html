@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Zugang zum Schulportal · Schulblick{% endblock %}
+{% block body %}
+<div class="wrap narrow">
+
+<header class="top">
+  <div>
+    <p class="meta"><a href="/">‹ zurück zur Übersicht</a></p>
+    <h1>Zugang zum Schulportal</h1>
+  </div>
+</header>
+
+{% if block %}<div class="alert crit" role="alert">{{ block.text }}{% if block.retry_at %} Nächster automatischer Versuch: {{ block.retry_at }}.{% endif %}</div>{% endif %}
+
+{% if pending %}
+<div class="alert warn" role="status">Die neuen Zugangsdaten werden gerade am Schulportal geprüft. In etwa einer Minute diese Seite neu laden.</div>
+{% elif result and result.state == 'ok' %}
+<div class="alert ok" role="status">{{ result.message }} Der Abruf läuft wieder.</div>
+{% elif result and result.state in ('rejected', 'error') %}
+<div class="alert crit" role="alert">{{ result.message }} Die bisherigen Zugangsdaten bleiben aktiv.</div>
+{% endif %}
+
+{% for e in errors %}<div class="alert crit" role="alert">{{ e }}</div>{% endfor %}
+
+<section class="card sub">
+  <p>Hier tragt ihr ein, mit welchem <b>Elternkonto</b> Schulblick das Schulportal abruft, zum Beispiel nachdem
+  ihr das Passwort im Portal geändert habt. Schulblick prüft die Daten sofort am Portal und übernimmt sie nur,
+  wenn die Anmeldung klappt.</p>
+  <form method="post" action="/zugang" class="evform" autocomplete="off">
+    <label>Benutzername im Schulportal <small>klein geschrieben, ohne Schulnummer</small>
+      <input name="username" value="{{ values.username or '' }}" required autocapitalize="none" spellcheck="false"></label>
+    <label>Passwort im Schulportal
+      <input name="password" type="password" required autocomplete="new-password"></label>
+    <label>Dein Schulblick-Passwort <small>zur Bestätigung</small>
+      <input name="confirm" type="password" required autocomplete="current-password"></label>
+    <div class="actions"><button class="btn-primary" type="submit"{% if not ready %} disabled{% endif %}>Prüfen und speichern</button></div>
+  </form>
+  <p class="note">Das Passwort wird im Browser nicht gespeichert und auf dem Server nur verschlüsselt an den
+  Abrufdienst übergeben. Die Web-App selbst kann es danach nicht mehr lesen.</p>
+</section>
+
+</div>
+{% endblock %}

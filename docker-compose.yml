@@ -30,6 +30,11 @@ services:
   worker:
     <<: *common
     command: ["schulblick", "worker"]
+    volumes:
+      - schulblick-data:/data
+      - ./config:/config:ro
+      # worker only: key pair and portal credentials changed in the app; the web container never mounts it
+      - schulblick-state:/state
     healthcheck:
       disable: true
     secrets:
@@ -45,6 +50,7 @@ secrets:
 
 volumes:
   schulblick-data:
+  schulblick-state:
 
 networks:
   front: {}

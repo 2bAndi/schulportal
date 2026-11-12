@@ -328,11 +328,16 @@ Alle Befehle im Ordner `/opt/schulblick` und mit `sudo` ausführen.
 | Nachrichten sofort zusammenfassen | `docker compose exec worker schulblick ai-run` |
 | Morgenübersicht jetzt schreiben | `docker compose exec worker schulblick ai-digest --neu` (Ausgabe als JSON) |
 | Verbundene Kalender sofort abrufen | im Browser: *Kalender → Outlook-Import → Jetzt abrufen* |
-| Portal-Passwort geändert | `secrets/sph_credentials` anpassen, dann `docker compose restart worker` |
+| Portal-Passwort geändert | in der App unter „Zugangsdaten ändern“ (`/zugang`), oder `secrets/sph_credentials` anpassen |
 
-Lehnt das Portal die Zugangsdaten ab, hört der worker auf, es weiter zu versuchen, damit das Konto nicht gesperrt
-wird. Erst wenn sich die Secret-Datei ändert, versucht er es wieder. Bis dahin sehen die Eltern in der App einen
-roten Hinweis.
+Lehnt das Portal die Zugangsdaten ab, pausiert der worker, damit das Konto nicht gesperrt wird. Er versucht es
+**alle 4 Stunden genau einmal** von selbst, sofort wenn sich die Zugangsdaten ändern, und wenn Mama oder Papa in der
+App **„Jetzt erneut versuchen“** drücken (der worker sieht jede Minute nach). Mit **„Zugangsdaten ändern“** (Seite
+`/zugang`) tragen Eltern ein neues Portal-Passwort ein: Die Web-App verschlüsselt es mit dem öffentlichen Schlüssel
+des workers und legt es nur so in der Datenbank ab; der worker prüft die Anmeldung und speichert die Daten bei
+Erfolg in seinem eigenen Volume `schulblick-state` (`/state/sph_credentials`, hat Vorrang vor dem Docker-Secret).
+Der Web-Container bindet dieses Volume nicht ein. Jede erfolgreiche Anmeldung, auch per `check-login` oder `sync`,
+hebt die Pause sofort auf.
 
 ## Entwicklung
 
