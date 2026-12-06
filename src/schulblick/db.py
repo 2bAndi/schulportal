@@ -57,6 +57,29 @@ CREATE TABLE IF NOT EXISTS entries (
     last_seen TEXT NOT NULL
 );
 
+-- Files attached to lesson entries, listed from the course folders ("Kursmappen").
+CREATE TABLE IF NOT EXISTS attachments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    child_id TEXT NOT NULL,
+    book_id TEXT NOT NULL,
+    entry_id TEXT NOT NULL,
+    course TEXT,
+    entry_date TEXT,                    -- ISO date of the lesson, if the folder shows one
+    topic TEXT,
+    name TEXT NOT NULL,
+    ext TEXT,
+    size_label TEXT,                    -- as shown in the portal, e.g. "240,40 KB"
+    size_est INTEGER,
+    state TEXT NOT NULL DEFAULT 'listed',  -- listed | requested | stored | too_big | error
+    size INTEGER,                       -- bytes on disk once stored
+    stored_at TEXT,
+    error TEXT,
+    first_seen TEXT NOT NULL,
+    last_seen TEXT NOT NULL,
+    UNIQUE (child_id, book_id, entry_id, name)
+);
+CREATE INDEX IF NOT EXISTS attachments_entry ON attachments(child_id, book_id, entry_id);
+
 CREATE TABLE IF NOT EXISTS attendance (
     child_id TEXT PRIMARY KEY,
     data TEXT NOT NULL,                 -- JSON: {"columns": [...], "rows": [...], "totals": {...}}

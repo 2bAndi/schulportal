@@ -13,14 +13,15 @@ from apscheduler.triggers.cron import CronTrigger
 
 from .. import db
 from .. import portal_access as PA
+from .attachments import AttachmentSync
 from ..config import Settings, get_settings, read_sph_credentials
 from ..sph.client import LoginLocked, PortalDown, SPHClient, WrongCredentials
 from .runner import Syncer
 
 log = logging.getLogger("schulblick.worker")
 
-FREQUENT = ("substitutions", "lessons", "messages")
-DAILY = ("lessons", "calendar", "messages")
+FREQUENT = ("substitutions", "lessons", "messages", "attachments")
+DAILY = ("lessons", "calendar", "messages", "attachments_full")
 FULL = ("lessons", "timetables", "substitutions", "calendar", "messages")
 
 
@@ -88,6 +89,9 @@ class Worker:
             PA.take_sync_request(self.conn)
             self.sync(FREQUENT)
             return
+        if self.conn.execute("SELECT 1 FROM attachments WHERE state='requested' LIMIT 1").fetchone():
+            log.info("Attachments requested in the app")
+            self.sync(("attachments",))
         request = PA.take_sync_request(self.conn)
         if request is not None:
             log.info("Sync requested by %s", request.get("by") or "?")
@@ -164,6 +168,9 @@ class Worker:
         self.conn.execute("DELETE FROM sync_runs WHERE started_at < ?", (month_ago,))
         quarter_ago = (datetime.now(timezone.utc) - timedelta(days=90)).isoformat(timespec="seconds")
         self.conn.execute("DELETE FROM ai_usage WHERE at < ?", (quarter_ago,))
+        removed = AttachmentSync(self.s, self.conn, None).cleanup()
+        if removed:
+            log.info("removed %s old attachments", removed)
 
     # -- schedule -----------------------------------------------------------------------
 

@@ -1,6 +1,5 @@
 """Pause after rejected credentials, automatic retry, web hand-over of new credentials."""
 
-import json
 from datetime import datetime, timedelta, timezone
 
 import pytest

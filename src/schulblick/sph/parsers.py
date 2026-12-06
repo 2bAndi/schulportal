@@ -10,7 +10,7 @@ import html as html_lib
 import re
 from dataclasses import dataclass, field
 from datetime import date, datetime
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, urlparse, urlsplit
 
 from selectolax.lexbor import LexborHTMLParser as HTMLParser, LexborNode as Node
 
@@ -109,6 +109,7 @@ class ChildLessons:
     entries: list[LessonEntry] = field(default_factory=list)
     courses: list[Course] = field(default_factory=list)
     attendance: Attendance | None = None
+    folders: dict[str, str] = field(default_factory=dict)  # book id -> course name (current half-year)
 
     @property
     def first_name(self) -> str:
@@ -194,8 +195,100 @@ def parse_lessons(html: str) -> list[ChildLessons]:
 
         child.courses = list(courses.values())
         child.attendance = _parse_attendance(pane.css_first(f"#anwesend{pupil_id} table"))
+        child.folders = _folder_links(pane)
         children.append(child)
     return children
+
+
+def _folder_links(pane: Node) -> dict[str, str]:
+    """Course folders ("Kursmappen") linked from a child's pane: book id -> name. Links to the previous
+    half-year carry a "halb" parameter and are left out."""
+    out: dict[str, str] = {}
+    for a in pane.css('a[href*="a=sus_view"]'):
+        href = (a.attributes.get("href") or "").replace("&amp;", "&")
+        query = parse_qs(urlsplit(href).query)
+        if "halb" in query or not query.get("id"):
+            continue
+        book = query["id"][0]
+        name = node_text(a.css_first(".name")) or node_text(a)
+        if book not in out or (name and not out[book]):
+            out[book] = name
+    return out
+
+
+# --------------------------------------------------------------------------- Kursmappe (attachments)
+
+_DATE_IN_TEXT = re.compile(r"(\d{1,2})\.(\d{1,2})\.(\d{4})")
+_SIZE = re.compile(r"([\d.,]+)\s*(B|KB|MB|GB)\b", re.I)
+
+
+@dataclass
+class FolderFile:
+    name: str
+    ext: str
+    size_label: str
+    size_est: int | None
+
+
+@dataclass
+class FolderEntry:
+    entry_id: str
+    lesson_date: date | None
+    topic: str
+    files: list[FolderFile]
+
+
+@dataclass
+class CourseFolder:
+    book_id: str
+    course: str
+    entries: list[FolderEntry]
+
+
+def size_to_bytes(label: str) -> int | None:
+    """'(240,40 KB)' -> 246170 (approximate; the portal rounds)."""
+    m = _SIZE.search(label or "")
+    if not m:
+        return None
+    value = float(m.group(1).replace(".", "").replace(",", ".")) if "," in m.group(1) else float(m.group(1))
+    factor = {"b": 1, "kb": 1024, "mb": 1024 ** 2, "gb": 1024 ** 3}[m.group(2).lower()]
+    return int(value * factor)
+
+
+def parse_course_folder(html: str) -> CourseFolder:
+    """One course folder (meinunterricht.php?a=sus_view): entries with their attached files.
+
+    The portal's script builds the download link from h1[data-book], the row's data-entry and the file's
+    data-file; the href in the page itself only points back to the folder.
+    """
+    tree = _prepared(html)
+    h1 = tree.css_first("h1[data-book]") or tree.css_first("h1")
+    book = (h1.attributes.get("data-book") or "") if h1 else ""
+    course = ""
+    if h1 is not None:
+        course = (h1.text(deep=False) or "").strip() or node_text(h1).split("  ")[0].strip()
+    entries: list[FolderEntry] = []
+    for row in tree.css("[data-entry]"):
+        files = []
+        for f in row.css("div.file[data-file]"):
+            label = node_text(f.css_first("small"))
+            files.append(FolderFile(name=f.attributes.get("data-file") or "", ext=(f.attributes.get("data-extension") or "").lower(),
+                                    size_label=label.strip("() "), size_est=size_to_bytes(label)))
+        files = [f for f in files if f.name]
+        if not files:
+            continue
+        text = node_text(row)
+        m = _DATE_IN_TEXT.search(text)
+        lesson_date = None
+        if m:
+            try:
+                lesson_date = date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+            except ValueError:
+                lesson_date = None
+        topic = node_text(row.css_first(".thema")) or node_text(row.css_first("b")) or node_text(row.css_first("strong"))
+        entries.append(FolderEntry(entry_id=row.attributes.get("data-entry") or "", lesson_date=lesson_date,
+                                   topic=topic[:200], files=files))
+    return CourseFolder(book_id=book, course=course, entries=entries)
 
 
 _LEADING_INT = re.compile(r"^\s*(\d+)")

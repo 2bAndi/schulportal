@@ -9,6 +9,7 @@ from datetime import date, datetime, timedelta
 from typing import Callable
 
 from .. import db
+from . import attachments as A
 from ..config import Settings
 from ..sph import parsers as P
 from ..sph.client import LoginLocked, PortalDown, SPHClient, WrongCredentials, parse_portal_datetime
@@ -47,7 +48,7 @@ def load_profiles(conn: sqlite3.Connection) -> list[ChildProfile]:
     return list(profiles.values())
 
 
-PORTAL_AREAS = {"lessons", "timetables", "substitutions", "calendar", "messages"}
+PORTAL_AREAS = {"lessons", "timetables", "substitutions", "calendar", "messages", "attachments", "attachments_full"}
 
 
 def clear_portal_block(conn) -> None:
@@ -94,6 +95,8 @@ class Syncer:
         now = db.utcnow()
         n_entries = 0
         with db.transaction(self.conn):
+            A.remember_folders(self.conn, [(c.pupil_id, b) for c in children for b in c.folders])
+        with db.transaction(self.conn):
             for child in children:
                 excuses_by_course = child.open_excuses_by_course()
                 self.conn.execute(
@@ -120,6 +123,7 @@ class Syncer:
                     h = _hash(e.topic, e.lesson_date, e.content, e.homework, e.homework_done)
                     row = self.conn.execute("SELECT hash FROM entries WHERE id=?", (entry_id,)).fetchone()
                     if row is None:
+                        A.mark_dirty(self.conn, child.pupil_id, e.book_id)  # a new entry may bring files
                         self.conn.execute(
                             "INSERT INTO entries(id, child_id, course, teacher_code, topic, lesson_date, content, "
                             "homework, homework_done, hash, active, first_seen, changed_at, last_seen) "
@@ -130,6 +134,8 @@ class Syncer:
                         )
                     else:
                         changed = row["hash"] != h
+                        if changed:
+                            A.mark_dirty(self.conn, child.pupil_id, e.book_id)
                         self.conn.execute(
                             "UPDATE entries SET course=?, teacher_code=?, topic=?, lesson_date=?, content=?, homework=?, "
                             "homework_done=?, hash=?, active=1, last_seen=?, changed_at=CASE WHEN ? THEN ? "
@@ -333,6 +339,30 @@ class Syncer:
 
     AREAS = ("lessons", "timetables", "substitutions", "calendar", "messages")
 
+    # -- attachments in the course folders ------------------------------------------------
+
+    def sync_attachments(self) -> str:
+        """Folders of courses with new or changed entries, then due downloads (requested ones first)."""
+        sync = A.AttachmentSync(self.s, self.conn, self.client)
+        folders = A._take_dirty(self.conn)
+        try:
+            n_folders, n_files = sync.scan(folders)
+        except Exception:
+            for child_id, book_id in folders:  # try these folders again next time
+                A.mark_dirty(self.conn, child_id, book_id)
+            raise
+        stored, failed = sync.download_due(self.now_local().date())
+        return f"{n_folders} Kursmappen, {n_files} Dateien gelistet, {stored} geladen" + (
+            f", {failed} Fehler" if failed else "")
+
+    def sync_attachments_full(self) -> str:
+        """All course folders of the current half-year (nightly), then due downloads."""
+        sync = A.AttachmentSync(self.s, self.conn, self.client)
+        n_folders, n_files = sync.scan(A.all_folders(self.conn))
+        stored, failed = sync.download_due(self.now_local().date())
+        return f"{n_folders} Kursmappen, {n_files} Dateien gelistet, {stored} geladen" + (
+            f", {failed} Fehler" if failed else "")
+
     def run(self, areas: tuple[str, ...] = AREAS) -> dict[str, bool]:
         results: dict[str, bool] = {}
         functions = {
@@ -341,6 +371,8 @@ class Syncer:
             "substitutions": self.sync_substitutions,
             "calendar": self.sync_calendar,
             "messages": self.sync_messages,
+            "attachments": self.sync_attachments,
+            "attachments_full": self.sync_attachments_full,
         }
         for area in areas:
             try:

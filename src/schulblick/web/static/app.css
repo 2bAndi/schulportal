@@ -335,3 +335,18 @@ nav.jump.arranging .jump-links a:focus-visible { outline: 2px solid var(--chalk)
 .blockmsg .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .blockmsg .actions form { margin: 0; }
 .blockmsg .note { color: inherit; opacity: .8; }
+
+/* ---------------------------------------------------------------- attachments */
+.files { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.filechip { display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; max-width: 100%;
+  border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font-size: .82rem; background: var(--surface); }
+.filechip a, .filechip .btn-link { color: var(--ink); text-decoration: none; overflow-wrap: anywhere; }
+.filechip a:hover { text-decoration: underline; }
+.filechip form { display: inline; margin: 0; }
+.filechip .btn-link { border: 0; padding: 0; background: none; font: inherit; cursor: pointer; text-align: left; }
+.filechip small { color: var(--muted); font-size: .74rem; }
+.filechip .ext { font: 700 .66rem var(--f-mono); text-transform: uppercase; letter-spacing: .03em;
+  color: var(--chalk); margin-right: 5px; }
+.filechip.requested, .filechip.too_big { opacity: .75; }
+.filelist .topic { margin: 0; font-size: .86rem; color: var(--muted); }
+.hw .files { margin-top: 2px; }

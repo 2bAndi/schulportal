@@ -42,5 +42,20 @@ class FixtureClient:
         bodies = json.loads(self._read("nachrichten_bodies.json")) if (self.dir / "nachrichten_bodies.json").exists() else {}
         return bodies.get(uniquid, {"Inhalt": f"(Beispielinhalt für {uniquid})", "reply": []})
 
+    def course_folder_html(self, book_id: str, pupil_id: str) -> str:
+        specific = self.dir / f"kursmappe_{book_id}.html"
+        if specific.exists():
+            return specific.read_text(encoding="utf-8")
+        return f'<html><body><h1 data-book="{book_id}">Kurs</h1><table><tbody></tbody></table></body></html>'
+
+    def download_file(self, book_id: str, pupil_id: str, entry_id: str, name: str, max_bytes: int) -> bytes:
+        from .sph.client import FileTooLarge
+
+        path = self.dir / "dateien" / name
+        data = path.read_bytes() if path.exists() else b"%PDF-1.4\n% Schulblick test file\n"
+        if len(data) > max_bytes:
+            raise FileTooLarge(f"{len(data)} bytes")
+        return data
+
     def close(self) -> None:
         pass

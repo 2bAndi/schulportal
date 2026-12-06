@@ -120,12 +120,50 @@
         <li class="{{ 'done' if h.done }}">
           <div class="s">{{ h.course }} <span class="t">{% if h.new %}<span class="new">neu</span> {% endif %}{{ h.date_label }}</span></div>
           <p class="task">{{ h.text or '(ohne Aufgabentext)' }}</p>
+          {% if h.files %}<div class="files">{% for f in h.files %}{{ filechip(f) }}{% endfor %}</div>{% endif %}
           {% if h.done %}<span class="flag done">erledigt</span>{% elif h.stale %}<span class="flag old">älter als {{ ov.stale_weeks }} Wochen</span>{% endif %}
         </li>
         {% endfor %}
       </ul>
       {% else %}<p class="empty">Keine offenen Hausaufgaben eingetragen.</p>{% endif %}
     </div>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro filechip(f) %}<span class="filechip {{ f.state }}">
+  {%- if f.state == 'stored' -%}
+  <a href="/datei/{{ f.id }}" target="_blank" rel="noopener"><span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}</a><small>{{ f.size_label }}</small>
+  {%- elif f.state in ('listed', 'error') -%}
+  <form method="post" action="/datei/{{ f.id }}/laden"><button type="submit" class="btn-link" title="Aus dem Schulportal laden"><span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }} · laden</button></form><small>{{ f.size_label }}{% if f.state == 'error' %} · beim letzten Versuch fehlgeschlagen{% endif %}</small>
+  {%- elif f.state == 'requested' -%}
+  <span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}<small>wird geladen – Seite in einer Minute neu laden</small>
+  {%- else -%}
+  <span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}<small>{{ f.size_label }} · zu groß, nur im Schulportal</small>
+  {%- endif -%}
+</span>{% endmacro %}
+
+{% macro t_dateien() %}Dateien <small>aus den Kursmappen, letzte 30 Tage</small>{% endmacro %}
+{% macro b_dateien() %}
+  <div class="cols">
+    {% for k in ov.kids %}
+    {% set items = ov.files|selectattr('child_id', 'equalto', k.id)|list %}
+    {% if items %}
+    <div class="col card k{{ k.slot }}">
+      <h3>{{ k.name }} <span class="n">{{ items|length }}</span></h3>
+      <ul class="hw filelist">
+        {% for f in items %}
+        {% if loop.first or f.date != loop.previtem.date or f.course != loop.previtem.course or f.topic != loop.previtem.topic %}
+        {% if not loop.first %}</div></li>{% endif %}
+        <li><div class="s">{{ f.course }} <span class="t">{{ f.date_label }}</span></div>
+          {% if f.topic %}<p class="topic">{{ f.topic }}</p>{% endif %}<div class="files">
+        {% endif %}
+        {{ filechip(f) }}
+        {% if loop.last %}</div></li>{% endif %}
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
     {% endfor %}
   </div>
 {% endmacro %}
@@ -242,8 +280,8 @@
   <p class="note"><a href="/zugang">Zugangsdaten zum Schulportal ändern</a></p>
 {% endmacro %}
 
-{% set TITLE = {'neu': t_neu, 'tage': t_tage, 'hausaufgaben': t_hausaufgaben, 'arbeiten': t_arbeiten, 'vertretungsplan': t_vertretungsplan, 'nachrichten': t_nachrichten, 'anwesenheit': t_anwesenheit, 'stundenplan': t_stundenplan, 'status': t_status} %}
-{% set BODY = {'neu': b_neu, 'tage': b_tage, 'hausaufgaben': b_hausaufgaben, 'arbeiten': b_arbeiten, 'vertretungsplan': b_vertretungsplan, 'nachrichten': b_nachrichten, 'anwesenheit': b_anwesenheit, 'stundenplan': b_stundenplan, 'status': b_status} %}
+{% set TITLE = {'neu': t_neu, 'tage': t_tage, 'hausaufgaben': t_hausaufgaben, 'dateien': t_dateien, 'arbeiten': t_arbeiten, 'vertretungsplan': t_vertretungsplan, 'nachrichten': t_nachrichten, 'anwesenheit': t_anwesenheit, 'stundenplan': t_stundenplan, 'status': t_status} %}
+{% set BODY = {'neu': b_neu, 'tage': b_tage, 'hausaufgaben': b_hausaufgaben, 'dateien': b_dateien, 'arbeiten': b_arbeiten, 'vertretungsplan': b_vertretungsplan, 'nachrichten': b_nachrichten, 'anwesenheit': b_anwesenheit, 'stundenplan': b_stundenplan, 'status': b_status} %}
 
 <nav class="jump" id="jump" aria-label="Bereiche">
   <div class="jump-links">

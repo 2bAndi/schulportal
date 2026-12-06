@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import urllib.parse
 import logging
 from contextlib import asynccontextmanager
 from datetime import date, datetime
@@ -10,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from fastapi import Depends, FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -18,6 +19,7 @@ from .. import __version__, db, ics_import
 from ..config import Settings, get_settings
 from . import auth, calendar, family, views
 from .. import portal_access
+from ..sync import attachments
 from .views import OverviewBuilder
 
 log = logging.getLogger("schulblick.web")
@@ -150,6 +152,44 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ov = OverviewBuilder(conn, settings, user, since).build()
         return templates.TemplateResponse(request, "overview.html", {"ov": ov, "version": __version__,
                                                                          "active": "uebersicht"})
+
+    # -- files attached to lesson entries ----------------------------------------------------
+
+    def attachment_for(conn, user, att_id: int):
+        """The attachment if this account may see it: parents all, children and tutors their own children's."""
+        row = conn.execute("SELECT * FROM attachments WHERE id=?", (att_id,)).fetchone()
+        if row is None:
+            return None
+        if not user.is_parent and row["child_id"] not in family.scope_ids(conn, user):
+            return None
+        return row
+
+    @app.get("/datei/{att_id}")
+    def attachment_file(att_id: int, request: Request, conn=Depends(get_conn)):
+        user = current_user(request, conn)
+        if user is None:
+            return RedirectResponse("/login", status_code=303)
+        row = attachment_for(conn, user, att_id)
+        path = attachments.stored_path(settings, row) if row is not None and row["state"] == "stored" else None
+        if path is None or not path.exists():
+            return PlainTextResponse("Datei nicht vorhanden.", status_code=404)
+        ext = (row["ext"] or "").lower()
+        inline = ext in attachments.INLINE_TYPES
+        media = attachments.INLINE_TYPES.get(ext) or attachments.DOWNLOAD_TYPES.get(ext) or "application/octet-stream"
+        quoted = urllib.parse.quote(row["name"])
+        ascii_name = row["name"].encode("ascii", "replace").decode().replace('"', "'")
+        disposition = f'{"inline" if inline else "attachment"}; filename="{ascii_name}"; filename*=UTF-8\'\'{quoted}'
+        return FileResponse(path, media_type=media, headers={
+            "Content-Disposition": disposition, "Cache-Control": "private, max-age=3600"})
+
+    @app.post("/datei/{att_id}/laden")
+    def attachment_request(att_id: int, request: Request, conn=Depends(get_conn)):
+        user = current_user(request, conn)
+        if user is None:
+            return RedirectResponse("/login", status_code=303)
+        if attachment_for(conn, user, att_id) is not None:
+            attachments.request_download(conn, att_id)
+        return RedirectResponse("/#dateien", status_code=303)
 
     # -- portal access: retry and new credentials (parents only) ---------------------------
 

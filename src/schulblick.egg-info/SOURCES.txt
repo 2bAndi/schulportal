@@ -7,6 +7,7 @@ src/schulblick/config.py
 src/schulblick/db.py
 src/schulblick/fixtures.py
 src/schulblick/ics_import.py
+src/schulblick/portal_access.py
 src/schulblick.egg-info/PKG-INFO
 src/schulblick.egg-info/SOURCES.txt
 src/schulblick.egg-info/dependency_links.txt
@@ -42,11 +43,13 @@ src/schulblick/web/templates/import.html
 src/schulblick/web/templates/login.html
 src/schulblick/web/templates/overview.html
 src/schulblick/web/templates/subscribe.html
+src/schulblick/web/templates/zugang.html
 tests/test_ai.py
 tests/test_assign_and_crypto.py
 tests/test_calendar.py
 tests/test_client.py
 tests/test_import.py
 tests/test_parsers.py
+tests/test_portal_access.py
 tests/test_recurrence.py
 tests/test_web.py

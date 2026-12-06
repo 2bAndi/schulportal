@@ -48,6 +48,7 @@ alle Kinder, jedes Kind sieht nur seine eigenen Einträge, im gleichen Aufbau.
 | **Nachrichten** | *Nachrichten* (verschlüsselt) | Die letzten 5 Tage mit Text, zugeordnet über die Empfängergruppen |
 | **Anwesenheit** | *Mein Unterricht* → Anwesenheiten | Entschuldigt, fehlend, verspätet (Anzahl und Minuten), offene Entschuldigungen; „pro Fach“ zeigt sie je Kurs und nimmt aufgeklappt die ganze Breite ein |
 | **Stundenplan** | *Stundenplan* | Klassenplan; Religion bzw. Ethik wird aus den Kursen des Kindes erkannt |
+| **Dateien** | *Mein Unterricht* → Kursmappen | Anhänge der Lehrkräfte (Arbeitsblätter, Fotos, PDFs) bei der Hausaufgabe und im Block „Dateien“, siehe [unten](#dateien-aus-den-kursmappen) |
 | **Neu seit dem letzten Besuch** | alle Bereiche | Neue oder geänderte Einträge sind mit *neu* markiert |
 | **Abrufstatus** | – | Eltern sehen, wann jeder Bereich zuletzt abgerufen wurde und ob Fehler auftraten |
 | **KI-Zusatz** (optional) | Nachrichten + alle Bereiche | Kurzfassung jeder Nachricht, Aufgaben und Fristen in „Die nächsten Tage“, Zuordnung als Rückfall, Morgenübersicht um 06:15, siehe [unten](#ki-zusatz-optional) |
@@ -150,6 +151,27 @@ Gespeichert wird in der Tabelle `family_events` (`audience` ist eine Liste von K
 und im ICS-Abo in einzelne Termine aufgelöst, damit ausgelassene Ferientage auch im Handykalender fehlen. Rechte und Prüfung des Formulars stehen in
 [`src/schulblick/web/family.py`](src/schulblick/web/family.py), Kalenderansicht und ICS in
 [`src/schulblick/web/calendar.py`](src/schulblick/web/calendar.py).
+
+## Dateien aus den Kursmappen
+
+Lehrkräfte hängen an Einträge in *Mein Unterricht* oft Dateien. Das Portal zeigt sie nur in der Kursmappe eines
+Kurses (`meinunterricht.php?a=sus_view`), nicht unter „Aktuelle Einträge“. Schulblick macht daraus:
+
+* **Wann gelesen wird:** Nach jedem Abruf von *Mein Unterricht* liest der worker die Kursmappen der Kurse, in denen
+  ein Eintrag neu ist oder sich geändert hat. Einmal nachts (05:30) liest er alle Kursmappen des laufenden
+  Halbjahrs, mit Pausen zwischen den Seiten.
+* **Was geladen wird:** Dateien von Einträgen der letzten 30 Tage sofort. Ältere erscheinen mit „laden“; ein Klick
+  merkt sie vor, der worker holt sie innerhalb einer Minute.
+* **Grenzen:** höchstens 25 MB pro Datei („zu groß, nur im Schulportal“) und 1 GB insgesamt. Dateien von Einträgen,
+  die 90 Tage nicht mehr in der Kursmappe stehen, werden gelöscht.
+* **Anzeige:** bei der Hausaufgabe und im Block „Dateien“ (letzte 30 Tage, pro Kind). PDFs und Bilder öffnen im
+  Browser, alles andere wird heruntergeladen, nie als Webseite angezeigt.
+* **Rechte:** wie überall – Kinder sehen die Dateien ihrer eigenen Kurse, Nachhilfe die ihrer Kinder, Eltern alle.
+* **Ablage:** `/data/files/<id>.<endung>` im Volume `schulblick-data` (nicht in der nächtlichen Sicherung; die
+  Dateien lassen sich jederzeit neu aus dem Portal holen).
+
+Technik: Der Download-Link wird wie im Skript des Portals (`sus_view.js`) aus Kursnummer, Kind, Eintrag und
+Dateiname gebildet: `meinunterricht.php?a=downloadFile&id=…&p=…&e=…&f=…`.
 
 ## Outlook-Import
 
@@ -322,6 +344,7 @@ Alle Befehle im Ordner `/opt/schulblick` und mit `sudo` ausführen.
 | TOTP einrichten oder entfernen | `docker compose run --rm web schulblick totp-setup <name>` / `totp-remove <name>` |
 | Anmeldung am Portal testen | `docker compose run --rm worker schulblick check-login` |
 | Sofort abrufen | `docker compose run --rm worker schulblick sync [lessons timetables substitutions calendar messages]` |
+| Alle Kursmappen und Dateien jetzt lesen | `docker compose run --rm worker schulblick sync attachments_full` |
 | Log des Abrufs | `docker compose logs -f worker` |
 | Letzte Abrufe | `docker compose exec worker sqlite3 -column /data/schulblick.db "SELECT area, ok, message, finished_at FROM sync_runs ORDER BY id DESC LIMIT 6"` |
 | KI-Status (Schlüssel, Aufrufe, Fehler) | `docker compose exec worker schulblick ai-status` |

@@ -5,7 +5,8 @@
     schulblick totp-setup <name>         set up the authenticator app (parents)
     schulblick totp-remove <name>        remove the second factor
     schulblick check-login               test the parent credentials against the portal
-    schulblick sync [areas...]           run one sync now (lessons timetables substitutions calendar messages)
+    schulblick sync [areas...]           run one sync now (lessons timetables substitutions calendar messages
+                                         attachments attachments_full)
     schulblick sync --fixtures DIR       load saved pages instead of the portal (preview/testing)
     schulblick ai-status                 is the AI layer set up? calls and errors today
     schulblick ai-run                    summarise new messages now (normally done by every sync)

@@ -49,6 +49,10 @@ class LoginLocked(PortalError):
         self.seconds = seconds
 
 
+class FileTooLarge(PortalError):
+    """An attachment above the configured size limit; it is not stored."""
+
+
 class SPHClient:
     def __init__(self, school_id: str, username: str, password: str, *, delay: float = 0.6,
                  transport: httpx.BaseTransport | None = None) -> None:
@@ -153,6 +157,45 @@ class SPHClient:
 
     def lessons_html(self) -> str:
         return self.get("meinunterricht.php", params={"cacheBreaker": int(time.time() * 1000)}).text
+
+    def course_folder_html(self, book_id: str, pupil_id: str) -> str:
+        """A course folder ("Kursmappe") with all entries of the half-year and their attached files."""
+        return self.get("meinunterricht.php", params={"a": "sus_view", "id": book_id, "p": pupil_id}).text
+
+    def download_file(self, book_id: str, pupil_id: str, entry_id: str, name: str, max_bytes: int) -> bytes:
+        """An attachment of a lesson entry, the way the portal's own script (sus_view.js) builds the link.
+        Raises FileTooLarge above max_bytes; a login page instead of a file counts as logged out."""
+        params = {"a": "downloadFile", "id": book_id, "p": pupil_id, "e": entry_id, "f": name}
+        for attempt in (1, 2):
+            self.ensure_login()
+            self._pause()
+            with self.http.stream("GET", BASE + "meinunterricht.php", params=params, follow_redirects=True) as resp:
+                ctype = resp.headers.get("content-type", "")
+                if self._stream_logged_out(resp, ctype) and attempt == 1:
+                    log.info("Session expired before a download, logging in again")
+                    self.login()
+                    continue
+                if resp.status_code == 503:
+                    raise PortalDown("Schulportal reports maintenance")
+                resp.raise_for_status()
+                length = int(resp.headers.get("content-length") or 0)
+                if length > max_bytes:
+                    raise FileTooLarge(f"{length} bytes")
+                chunks, size = [], 0
+                for chunk in resp.iter_bytes():
+                    size += len(chunk)
+                    if size > max_bytes:
+                        raise FileTooLarge(f"more than {max_bytes} bytes")
+                    chunks.append(chunk)
+                data = b"".join(chunks)
+                if "text/html" in ctype and data[:200].lstrip().lower().startswith((b"<!doctype", b"<html")):
+                    raise PortalError("portal returned a page instead of the file")
+                return data
+        raise PortalError("still logged out after re-login (download)")
+
+    def _stream_logged_out(self, resp: httpx.Response, ctype: str) -> bool:
+        host = resp.url.host or ""
+        return host.startswith("login.") or host.startswith("connect.")
 
     def substitutions_html(self) -> str:
         return self.get("vertretungsplan.php").text

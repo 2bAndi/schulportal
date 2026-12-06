@@ -77,6 +77,8 @@ Schulportal Hessen ──(Elternkonto, httpx)──► worker ──► SQLite �
 6. **Farbe umschalten**: Knopf neben den Reitern, automatisch → hell → dunkel, pro Gerät per Cookie.
 7. **Eigene Anordnung**: alle Blöcke der Übersicht ein- und ausklappbar; Reihenfolge über „⇄ Anordnen“ durch Ziehen
    der Sprungmarken; beides pro Konto gespeichert, auf allen Geräten gleich.
+8. **Dateien aus den Kursmappen**: Anhänge der Lehrkräfte bei der Hausaufgabe und im Block „Dateien“; letzte 30 Tage
+   automatisch, ältere auf Klick; max. 25 MB pro Datei, 1 GB gesamt; Rechte wie überall.
 
 ## 5. Konten
 
@@ -147,6 +149,7 @@ Auf dem Server: `sudo cp -r /tmp/schulblick-neu/* /opt/schulblick/ && cd /opt/sc
 | 12.11.2026 | Nach abgelehnten Zugangsdaten alle 4 h ein neuer Versuch; Eltern können neu anstoßen oder Zugangsdaten in der App ändern |
 | 02.11.2026 | Nachhilfe-Zugang für Melissa: Boje und Lotte; Hausaufgaben, Arbeiten, Stundenpläne, Kalender inkl. Familienterminen dieser Kinder; darf eigene Termine eintragen |
 | 06.12.2026 | Melissa unterrichtet jetzt auch Ben; ihr Zugang umfasst Ben, Boje und Lotte |
+| 06.12.2026 | Dateien aus den Kursmappen: letzte 30 Tage automatisch, ältere auf Klick, 25 MB/Datei, 1 GB gesamt |
 
 ## 8. Verlauf
 

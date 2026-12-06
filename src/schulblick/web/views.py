@@ -35,7 +35,8 @@ CHOICE_HINTS = {
 
 # Blocks of the overview in their default order: key (= anchor id) and label of the jump link.
 BLOCKS: list[tuple[str, str]] = [
-    ("neu", "Neu"), ("tage", "Nächste Tage"), ("hausaufgaben", "Hausaufgaben"), ("arbeiten", "Arbeiten"),
+    ("neu", "Neu"), ("tage", "Nächste Tage"), ("hausaufgaben", "Hausaufgaben"), ("dateien", "Dateien"),
+    ("arbeiten", "Arbeiten"),
     ("vertretungsplan", "Vertretungsplan"), ("nachrichten", "Nachrichten"), ("anwesenheit", "Anwesenheit"),
     ("stundenplan", "Stundenplan"), ("status", "Abrufstatus"),
 ]
@@ -190,6 +191,7 @@ class Overview:
     stale_weeks: int = 3
     limited: bool = False  # tutor view: homework, exams, timetables and calendar only
     blocks: list[dict] = field(default_factory=list)  # visible blocks in the user's order
+    files: list[dict] = field(default_factory=list)  # attachments of the last 30 days
 
 
 class OverviewBuilder:
@@ -237,11 +239,12 @@ class OverviewBuilder:
 
     def _blocks(self, ov: Overview) -> list[dict]:
         available = {
-            "neu": bool(ov.new_items), "tage": True, "hausaufgaben": True, "arbeiten": True,
+            "neu": bool(ov.new_items), "tage": True, "hausaufgaben": True, "dateien": bool(ov.files),
+            "arbeiten": True,
             "vertretungsplan": not ov.limited, "nachrichten": not ov.limited, "anwesenheit": ov.show_attendance,
             "stundenplan": True, "status": self.user.is_parent,
         }
-        counts = {"neu": len(ov.new_items), "nachrichten": len(ov.messages)}
+        counts = {"neu": len(ov.new_items), "nachrichten": len(ov.messages), "dateien": len(ov.files)}
         labels = dict(BLOCKS)
         layout = load_layout(self.conn, self.user.id)
         collapsed = set(layout["collapsed"])
@@ -263,6 +266,7 @@ class OverviewBuilder:
             ov.days = self._upcoming(ov)
             return ov
         ov.homework = self._homework(scope)
+        ov.files = self._attachments(scope)
         exams_all = self._events(scope, kinds=("exam", "test"), horizon=self.s.exams_horizon_days)
         ov.exams = exams_all
         ov.events = self._events(scope, kinds=("general", "holiday"), horizon=self.s.events_horizon_days)
@@ -316,6 +320,7 @@ class OverviewBuilder:
             "SELECT * FROM entries WHERE active=1 AND homework IS NOT NULL AND homework != '' "
             "ORDER BY lesson_date DESC, course"
         ).fetchall()
+        files = self._files_by_entry(scope)
         for r in rows:
             if r["child_id"] not in scope:
                 continue
@@ -327,8 +332,33 @@ class OverviewBuilder:
                 "child_id": r["child_id"], "course": r["course"], "topic": r["topic"], "text": r["homework"],
                 "date": d, "date_label": fmt_short(d) if d else "", "done": done,
                 "stale": bool(d and d < stale and not done), "new": self._is_new(r["first_seen"], r["changed_at"]),
+                "files": files.get(tuple(r["id"].split(":", 2)), []),
             })
         return out
+
+    # -- attachments ---------------------------------------------------------------------
+
+    @staticmethod
+    def _file(r) -> dict:
+        d = date.fromisoformat(r["entry_date"]) if r["entry_date"] else None
+        return {"id": r["id"], "child_id": r["child_id"], "course": r["course"] or "", "topic": r["topic"] or "",
+                "name": r["name"], "ext": (r["ext"] or "").lower(), "size_label": r["size_label"] or "",
+                "state": r["state"], "date": d, "date_label": fmt_short(d) if d else ""}
+
+    def _files_by_entry(self, scope: set[str]) -> dict[tuple, list[dict]]:
+        out: dict[tuple, list[dict]] = {}
+        for r in self.conn.execute("SELECT * FROM attachments ORDER BY name"):
+            if r["child_id"] in scope:
+                out.setdefault((r["child_id"], r["book_id"], r["entry_id"]), []).append(self._file(r))
+        return out
+
+    def _attachments(self, scope: set[str]) -> list[dict]:
+        """Attachments of the last 30 days, newest lesson first, grouped by entry in the template."""
+        since = (self.today - timedelta(days=30)).isoformat()
+        rows = self.conn.execute(
+            "SELECT * FROM attachments WHERE COALESCE(entry_date, substr(first_seen, 1, 10)) >= ? "
+            "ORDER BY COALESCE(entry_date, first_seen) DESC, course, entry_id, name", (since,)).fetchall()
+        return [self._file(r) for r in rows if r["child_id"] in scope]
 
     def _events(self, scope: set[str], kinds: tuple[str, ...], horizon: int) -> list[dict]:
         out = []

@@ -6,6 +6,22 @@ import pytest
 from fastapi.testclient import TestClient
 
 FIX = Path(__file__).parent / "fixtures"
+SYNC_DAY = (2026, 10, 26)  # the day the fixture pages were saved
+
+
+def freeze_sync_clock(monkeypatch):
+    """Run the fixture sync as on SYNC_DAY, so its clean-up of old messages and events keeps the fixtures."""
+    from datetime import date, datetime
+
+    from schulblick.sync import runner
+
+    class FixedDate(date):
+        @classmethod
+        def today(cls):
+            return cls(*SYNC_DAY)
+
+    monkeypatch.setattr(runner, "date", FixedDate)
+    monkeypatch.setattr(runner.Syncer, "now_local", lambda self: datetime(*SYNC_DAY, 10, 0, tzinfo=self.s.tz))
 
 
 @pytest.fixture()
@@ -29,6 +45,7 @@ def app_client(tmp_path, monkeypatch):
     auth.sync_users(conn, settings)
     auth.set_password(conn, "papa", "papa-passwort")
     auth.set_password(conn, "lena", "lena-passwort")
+    freeze_sync_clock(monkeypatch)
     Syncer(settings, conn, FixtureClient(FIX)).run()
     with TestClient(create_app(settings), base_url="http://testserver") as client:
         yield client
@@ -57,7 +74,7 @@ def test_post_without_origin_rejected(app_client):
 def test_parent_sees_everything(app_client):
     assert login(app_client, "papa", "papa-passwort").status_code == 303
     html = app_client.get("/").text
-    for text in ("Max", "Paul", "Lenchen", "Rechtschreibleistung", "Abrufstatus"):
+    for text in ("Max", "Paul", "Lenchen", "Hilfs- und Beratungsangeboten", "Abrufstatus"):
         assert text in html
     # parents-only school event; the calendar page has a fixed start, so this does not depend on today
     assert "Ski-Infoelternabend" in app_client.get("/kalender?von=2026-10-26").text
