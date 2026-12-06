@@ -1,6 +1,7 @@
 <nav class="tabs" aria-label="Ansichten">
   <a href="/" class="{{ 'on' if active == 'uebersicht' }}" {% if active == 'uebersicht' %}aria-current="page"{% endif %}>Übersicht</a>
   <a href="/kalender" class="{{ 'on' if active == 'kalender' }}" {% if active == 'kalender' %}aria-current="page"{% endif %}>Kalender</a>
+  <a href="/dateien" class="{{ 'on' if active == 'dateien' }}" {% if active == 'dateien' %}aria-current="page"{% endif %}>Dateien</a>
   {% set th = theme_of(request) %}
   <form class="themebtn" method="post" action="/farbe">
     <input type="hidden" name="theme" value="{{ next_theme[th] }}">

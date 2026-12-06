@@ -1,0 +1,12 @@
+{# File chip for attachments: overview and archive. #}
+{% macro filechip(f) %}<span class="filechip {{ f.state }}">
+  {%- if f.state == 'stored' -%}
+  <a href="/datei/{{ f.id }}" target="_blank" rel="noopener"><span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}</a><small>{{ f.size_label }}</small>
+  {%- elif f.state in ('listed', 'error') -%}
+  <form method="post" action="/datei/{{ f.id }}/laden"><input type="hidden" name="next" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}"><button type="submit" class="btn-link" title="Aus dem Schulportal laden"><span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }} · laden</button></form><small>{{ f.size_label }}{% if f.state == 'error' %} · beim letzten Versuch fehlgeschlagen{% endif %}</small>
+  {%- elif f.state == 'requested' -%}
+  <span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}<small>wird geladen – Seite in einer Minute neu laden</small>
+  {%- else -%}
+  <span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}<small>{{ f.size_label }} · zu groß, nur im Schulportal</small>
+  {%- endif -%}
+</span>{% endmacro %}

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% from "_files.html" import filechip with context %}
+{% block title %}Dateien · Schulblick{% endblock %}
+{% block body %}
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <p class="meta">Archiv · letzte 3 Monate · {{ ar.count }} Dateien</p>
+    <h1>Dateien</h1>
+  </div>
+  <div class="who">
+    <form method="post" action="/logout"><button class="btn-link" type="submit">{{ user.display_name }} abmelden</button></form>
+  </div>
+</header>
+
+{% include "_tabs.html" %}
+
+{% if ar.kids|length > 1 %}
+<nav class="jump" aria-label="Kinder">
+  <div class="jump-links">
+    <a href="/dateien" class="{{ 'on' if not ar.child_id }}">Alle</a>
+    {% for k in ar.kids %}<a href="/dateien?kind={{ k.id }}" class="{{ 'on' if ar.child_id == k.id }}">{{ k.name }}</a>{% endfor %}
+  </div>
+</nav>
+{% endif %}
+
+<div class="blocks">
+{% for m in ar.months %}
+<section class="archive-month">
+  <h2>{{ m.label }}</h2>
+  <ul class="card hw filelist">
+  {% for f in m.files %}
+    {% if loop.first or f.date != loop.previtem.date or f.course != loop.previtem.course or f.topic != loop.previtem.topic or f.child_id != loop.previtem.child_id %}
+    {% if not loop.first %}</div></li>{% endif %}
+    {% set k = ar.kid_by_id.get(f.child_id) %}
+    <li><div class="s"><span>{% if ar.kids|length > 1 and k %}<span class="chip k{{ k.slot }}">{{ k.name }}</span> {% endif %}{{ f.course }}</span>
+      <span class="t">{{ f.date_label }}</span></div>
+      {% if f.topic %}<p class="topic">{{ f.topic }}</p>{% endif %}<div class="files">
+    {% endif %}
+    {{ filechip(f) }}
+    {% if loop.last %}</div></li>{% endif %}
+  {% endfor %}
+  </ul>
+</section>
+{% else %}
+<div class="card empty">Noch keine Dateien aus den Kursmappen.</div>
+{% endfor %}
+</div>
+
+<p class="note">Das Archiv umfasst die Unterrichtseinträge der letzten drei Monate; ältere Dateien löscht Schulblick
+automatisch. Im Schulportal bleiben sie in der Kursmappe.</p>
+
+<footer>Schulblick {{ version }}</footer>
+</div>
+{% endblock %}

@@ -191,7 +191,7 @@ class Overview:
     stale_weeks: int = 3
     limited: bool = False  # tutor view: homework, exams, timetables and calendar only
     blocks: list[dict] = field(default_factory=list)  # visible blocks in the user's order
-    files: list[dict] = field(default_factory=list)  # attachments of the last 30 days
+    files: list[dict] = field(default_factory=list)  # attachments of the last SHOW_DAYS days
 
 
 class OverviewBuilder:
@@ -239,7 +239,7 @@ class OverviewBuilder:
 
     def _blocks(self, ov: Overview) -> list[dict]:
         available = {
-            "neu": bool(ov.new_items), "tage": True, "hausaufgaben": True, "dateien": bool(ov.files),
+            "neu": bool(ov.new_items), "tage": True, "hausaufgaben": True, "dateien": True,
             "arbeiten": True,
             "vertretungsplan": not ov.limited, "nachrichten": not ov.limited, "anwesenheit": ov.show_attendance,
             "stundenplan": True, "status": self.user.is_parent,
@@ -250,6 +250,28 @@ class OverviewBuilder:
         collapsed = set(layout["collapsed"])
         return [{"key": k, "label": labels[k], "count": counts.get(k, 0), "open": k not in collapsed}
                 for k in full_order(layout["order"]) if available[k]]
+
+    def archive(self, child_id: str | None = None) -> dict:
+        """Archive page: every attachment this account may see (about three months), grouped by month."""
+        from ..sync.attachments import KEEP_DAYS
+
+        kids = self.kids()
+        scope = {k.id for k in kids}
+        files = self._attachments(scope, days=KEEP_DAYS + 1)
+        if child_id in scope:
+            files = [f for f in files if f["child_id"] == child_id]
+        else:
+            child_id = None
+        months: list[dict] = []
+        for f in files:
+            label = f"{MONTHS[f['date'].month - 1]} {f['date'].year}" if f["date"] else "ohne Datum"
+            if not months or months[-1]["label"] != label:
+                months.append({"label": label, "files": []})
+            months[-1]["files"].append(f)
+        return {"kids": kids, "kid_by_id": {k.id: k for k in kids}, "months": months, "count": len(files),
+                "child_id": child_id, "keep_days": KEEP_DAYS,
+                "stored_mb": round(sum(r[0] or 0 for r in self.conn.execute(
+                    "SELECT size FROM attachments WHERE state='stored'")) / 1024 / 1024)}
 
     def _build(self) -> Overview:
         kids = self.kids()
@@ -352,9 +374,11 @@ class OverviewBuilder:
                 out.setdefault((r["child_id"], r["book_id"], r["entry_id"]), []).append(self._file(r))
         return out
 
-    def _attachments(self, scope: set[str]) -> list[dict]:
-        """Attachments of the last 30 days, newest lesson first, grouped by entry in the template."""
-        since = (self.today - timedelta(days=30)).isoformat()
+    def _attachments(self, scope: set[str], days: int | None = None) -> list[dict]:
+        """Attachments of the last `days` days (default: the overview's SHOW_DAYS), newest lesson first."""
+        from ..sync.attachments import SHOW_DAYS
+
+        since = (self.today - timedelta(days=SHOW_DAYS if days is None else days)).isoformat()
         rows = self.conn.execute(
             "SELECT * FROM attachments WHERE COALESCE(entry_date, substr(first_seen, 1, 10)) >= ? "
             "ORDER BY COALESCE(entry_date, first_seen) DESC, course, entry_id, name", (since,)).fetchall()

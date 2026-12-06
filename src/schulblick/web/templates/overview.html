@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_files.html" import filechip with context %}
 {% set multi = ov.kids|length > 1 %}
 {% macro chips(ids, everyone=False) -%}
   {%- if multi -%}
@@ -131,20 +132,9 @@
   </div>
 {% endmacro %}
 
-{% macro filechip(f) %}<span class="filechip {{ f.state }}">
-  {%- if f.state == 'stored' -%}
-  <a href="/datei/{{ f.id }}" target="_blank" rel="noopener"><span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}</a><small>{{ f.size_label }}</small>
-  {%- elif f.state in ('listed', 'error') -%}
-  <form method="post" action="/datei/{{ f.id }}/laden"><button type="submit" class="btn-link" title="Aus dem Schulportal laden"><span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }} · laden</button></form><small>{{ f.size_label }}{% if f.state == 'error' %} · beim letzten Versuch fehlgeschlagen{% endif %}</small>
-  {%- elif f.state == 'requested' -%}
-  <span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}<small>wird geladen – Seite in einer Minute neu laden</small>
-  {%- else -%}
-  <span class="ext">{{ f.ext or 'datei' }}</span>{{ f.name }}<small>{{ f.size_label }} · zu groß, nur im Schulportal</small>
-  {%- endif -%}
-</span>{% endmacro %}
-
-{% macro t_dateien() %}Dateien <small>aus den Kursmappen, letzte 30 Tage</small>{% endmacro %}
+{% macro t_dateien() %}Dateien <small>letzte 10 Tage · <a href="/dateien">Archiv der letzten 3 Monate</a></small>{% endmacro %}
 {% macro b_dateien() %}
+  {% if not ov.files %}<div class="card empty">In den letzten 10 Tagen keine neuen Dateien. Ältere stehen im <a href="/dateien">Archiv</a>.</div>{% endif %}
   <div class="cols">
     {% for k in ov.kids %}
     {% set items = ov.files|selectattr('child_id', 'equalto', k.id)|list %}

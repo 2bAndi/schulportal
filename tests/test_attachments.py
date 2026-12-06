@@ -83,12 +83,14 @@ def test_list_download_request_and_cleanup(env):
     client = FakeClient({"700": _folder_html("700", [
         ("41", today - timedelta(days=2), [("Blatt 1.pdf", "12 KB"), ("Foto.jpg", "1,5 MB")]),
         ("30", today - timedelta(days=60), [("Alt.pdf", "20 KB")]),
+        ("12", today - timedelta(days=120), [("Uralt.pdf", "20 KB")]),
         ("29", today - timedelta(days=5), [("Riesig.mp4", "80 MB")]),
     ])})
     assert Syncer(settings, conn, client).run(("attachments_full",)) == {"attachments_full": True}
     rows = {r["name"]: r for r in conn.execute("SELECT * FROM attachments")}
     assert rows["Blatt 1.pdf"]["state"] == "stored" and rows["Foto.jpg"]["state"] == "stored"
-    assert rows["Alt.pdf"]["state"] == "listed"  # older than 30 days: only on request
+    assert rows["Alt.pdf"]["state"] == "stored"  # within the three-month archive: stored too
+    assert "Uralt.pdf" not in rows  # older than the archive: not even listed
     assert rows["Riesig.mp4"]["state"] == "too_big"
     assert rows["Blatt 1.pdf"]["course"] == "Mathematik G5b"
     path = A.stored_path(settings, rows["Blatt 1.pdf"])
@@ -96,11 +98,18 @@ def test_list_download_request_and_cleanup(env):
     assert ("700", "1000002", "41", "Blatt 1.pdf") in client.downloads
     assert all(d[2] != "29" for d in client.downloads)  # too big: never fetched
 
-    # a request in the app is served by the next run, even without new entries
+    # a failed file can be asked for again; the next run serves it, even without new entries
+    conn.execute("UPDATE attachments SET state='error' WHERE name='Alt.pdf'")
     assert A.request_download(conn, rows["Alt.pdf"]["id"])
     client.folders = {}
     Syncer(settings, conn, client).run(("attachments",))
     assert conn.execute("SELECT state FROM attachments WHERE name='Alt.pdf'").fetchone()[0] == "stored"
+
+    # lessons that slid out of the three months go, with their files
+    alt = A.stored_path(settings, conn.execute("SELECT * FROM attachments WHERE name='Alt.pdf'").fetchone())
+    conn.execute("UPDATE attachments SET entry_date=? WHERE name='Alt.pdf'",
+                 ((today - timedelta(days=A.KEEP_DAYS + 1)).isoformat(),))
+    assert A.AttachmentSync(settings, conn, None).cleanup() == 1 and not alt.exists()
 
     # files of entries that disappeared from the folder go after 90 days
     conn.execute("UPDATE attachments SET last_seen='2000-01-01T00:00:00+00:00' WHERE name='Blatt 1.pdf'")
@@ -150,6 +159,8 @@ def web(env):
     conn.execute(ins, (child, book, entry, "Kurs", recent, "Thema", "Blatt.pdf", "pdf", "1 KB", "stored", now, now))
     conn.execute(ins, (lena, "900", "1", "Bio", recent, "Zelle", "Zelle.png", "png", "2 KB", "listed", now, now))
     conn.execute(ins, (child, book, entry, "Kurs", recent, "Thema", "Seite.html", "html", "1 KB", "stored", now, now))
+    older = (date.today() - timedelta(days=20)).isoformat()
+    conn.execute(ins, (lena, "900", "2", "Bio", older, "Zellteilung", "Mitose.pdf", "pdf", "3 KB", "stored", now, now))
     ids = {r["name"]: r["id"] for r in conn.execute("SELECT id, name FROM attachments")}
     A.files_dir(settings).mkdir(parents=True, exist_ok=True)
     for name in ("Blatt.pdf", "Seite.html"):
@@ -199,3 +210,25 @@ def test_files_need_login(web):
     client, conn, ids, child, lena = web
     r = client.get(f"/datei/{ids['Blatt.pdf']}", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/login"
+
+
+def test_overview_shows_ten_days_archive_shows_all(web):
+    client, conn, ids, child, lena = web
+    assert login(client, "papa", "papa-passwort").status_code == 303
+    html = client.get("/").text
+    files_block = html[html.index('id="dateien"'):html.index('id="dateien"') + 4000]
+    assert "Zelle.png" in files_block and "Mitose.pdf" not in files_block
+    assert 'href="/dateien"' in html
+    archive = client.get("/dateien").text
+    assert "Mitose.pdf" in archive and "Zelle.png" in archive and "Blatt.pdf" in archive
+    assert archive.index("Zelle.png") < archive.index("Mitose.pdf")  # newest first
+    only_lena = client.get(f"/dateien?kind={lena}").text
+    assert "Mitose.pdf" in only_lena and "Blatt.pdf" not in only_lena
+
+
+def test_archive_respects_rights(web):
+    client, conn, ids, child, lena = web
+    assert login(client, "lena", "lena-passwort").status_code == 303
+    archive = client.get("/dateien").text
+    assert "Mitose.pdf" in archive and "Blatt.pdf" not in archive
+    assert "Blatt.pdf" not in client.get(f"/dateien?kind={child}").text  # someone else's child: ignored

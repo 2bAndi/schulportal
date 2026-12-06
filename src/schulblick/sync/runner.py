@@ -346,7 +346,7 @@ class Syncer:
         sync = A.AttachmentSync(self.s, self.conn, self.client)
         folders = A._take_dirty(self.conn)
         try:
-            n_folders, n_files = sync.scan(folders)
+            n_folders, n_files = sync.scan(folders, self.now_local().date())
         except Exception:
             for child_id, book_id in folders:  # try these folders again next time
                 A.mark_dirty(self.conn, child_id, book_id)
@@ -358,7 +358,7 @@ class Syncer:
     def sync_attachments_full(self) -> str:
         """All course folders of the current half-year (nightly), then due downloads."""
         sync = A.AttachmentSync(self.s, self.conn, self.client)
-        n_folders, n_files = sync.scan(A.all_folders(self.conn))
+        n_folders, n_files = sync.scan(A.all_folders(self.conn), self.now_local().date())
         stored, failed = sync.download_due(self.now_local().date())
         return f"{n_folders} Kursmappen, {n_files} Dateien gelistet, {stored} geladen" + (
             f", {failed} Fehler" if failed else "")

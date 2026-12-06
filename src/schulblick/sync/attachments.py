@@ -4,10 +4,12 @@ The portal shows attachments only inside a course folder, not under "Aktuelle Ei
 
 * after each lessons sync, the folders of courses with a new or changed entry are read ("dirty" courses);
 * once a night all folders of the current half-year are read, slowly;
-* files of the last ``AUTO_DAYS`` days are downloaded at once, older ones when someone asks for them in the app
-  (state "requested"; the worker looks every minute);
+* the archive covers lessons of the last ``KEEP_DAYS`` days (three months): their files are downloaded at once;
+  a file that failed can be asked for again in the app (state "requested"; the worker looks every minute);
 * files are kept in ``<data>/files/<id>.<ext>``, at most ``MAX_FILE`` per file and ``MAX_TOTAL`` in all;
-* entries no longer listed for ``KEEP_DAYS`` days are removed with their files.
+* older lessons are neither listed nor kept: their files are deleted, as are files of entries that vanished from
+  the folders.
+* the overview shows the last ``SHOW_DAYS`` days; the archive page (/dateien) all of them.
 """
 
 from __future__ import annotations
@@ -25,10 +27,11 @@ from ..sph.client import FileTooLarge, LoginLocked, PortalDown, WrongCredentials
 
 log = logging.getLogger(__name__)
 
-AUTO_DAYS = 30
+KEEP_DAYS = 92        # archive: about three months of lessons
+AUTO_DAYS = KEEP_DAYS  # everything in the archive is stored
+SHOW_DAYS = 10        # shown in the overview
 MAX_FILE = 25 * 1024 * 1024
 MAX_TOTAL = 1024 * 1024 * 1024
-KEEP_DAYS = 90
 MAX_DOWNLOADS_PER_RUN = 40
 
 DIRTY = "attachments_dirty"
@@ -97,8 +100,10 @@ class AttachmentSync:
 
     # -- listing ------------------------------------------------------------------------
 
-    def scan(self, folders: list[tuple[str, str]]) -> tuple[int, int]:
-        """Read the given course folders; returns (folders read, files listed)."""
+    def scan(self, folders: list[tuple[str, str]], today: date | None = None) -> tuple[int, int]:
+        """Read the given course folders; returns (folders read, files listed). Lessons older than the archive
+        window are skipped."""
+        oldest = (today or date.today()) - timedelta(days=KEEP_DAYS)
         now = db.utcnow()
         n_files = 0
         names = {(r["child_id"], r["book_id"]): r["name"]
@@ -107,6 +112,8 @@ class AttachmentSync:
             folder = P.parse_course_folder(self.client.course_folder_html(book_id, child_id))
             course = names.get((child_id, book_id)) or folder.course
             for entry in folder.entries:
+                if entry.lesson_date and entry.lesson_date < oldest:
+                    continue
                 for f in entry.files:
                     n_files += 1
                     self.conn.execute(
@@ -174,10 +181,13 @@ class AttachmentSync:
     # -- housekeeping -------------------------------------------------------------------
 
     def cleanup(self, now: datetime | None = None) -> int:
-        """Remove attachments that have not been listed for KEEP_DAYS days, with their files."""
+        """Remove attachments of lessons older than the archive window, and those of entries that have not
+        been listed for as long, with their files."""
         now = now or datetime.now(timezone.utc)
         cutoff = (now - timedelta(days=KEEP_DAYS)).isoformat()
-        rows = self.conn.execute("SELECT * FROM attachments WHERE last_seen < ?", (cutoff,)).fetchall()
+        rows = self.conn.execute(
+            "SELECT * FROM attachments WHERE last_seen < ? OR COALESCE(entry_date, substr(first_seen, 1, 10)) < ?",
+            (cutoff, cutoff[:10])).fetchall()
         for r in rows:
             try:
                 stored_path(self.s, r).unlink(missing_ok=True)

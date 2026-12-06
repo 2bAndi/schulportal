@@ -160,12 +160,13 @@ Kurses (`meinunterricht.php?a=sus_view`), nicht unter „Aktuelle Einträge“. 
 * **Wann gelesen wird:** Nach jedem Abruf von *Mein Unterricht* liest der worker die Kursmappen der Kurse, in denen
   ein Eintrag neu ist oder sich geändert hat. Einmal nachts (05:30) liest er alle Kursmappen des laufenden
   Halbjahrs, mit Pausen zwischen den Seiten.
-* **Was geladen wird:** Dateien von Einträgen der letzten 30 Tage sofort. Ältere erscheinen mit „laden“; ein Klick
-  merkt sie vor, der worker holt sie innerhalb einer Minute.
-* **Grenzen:** höchstens 25 MB pro Datei („zu groß, nur im Schulportal“) und 1 GB insgesamt. Dateien von Einträgen,
-  die 90 Tage nicht mehr in der Kursmappe stehen, werden gelöscht.
-* **Anzeige:** bei der Hausaufgabe und im Block „Dateien“ (letzte 30 Tage, pro Kind). PDFs und Bilder öffnen im
-  Browser, alles andere wird heruntergeladen, nie als Webseite angezeigt.
+* **Was gespeichert wird:** alle Dateien von Unterrichtseinträgen der letzten drei Monate (92 Tage), sofort beim
+  Lesen. Ältere Einträge werden nicht mehr gelistet, ihre Dateien jede Nacht gelöscht. Schlägt ein Download fehl,
+  erscheint die Datei mit „laden“; ein Klick merkt sie vor, der worker holt sie innerhalb einer Minute.
+* **Grenzen:** höchstens 25 MB pro Datei („zu groß, nur im Schulportal“) und 1 GB insgesamt.
+* **Anzeige:** bei der Hausaufgabe und im Block „Dateien“ der Übersicht (letzte 10 Tage, pro Kind). Der Reiter
+  **Dateien** (`/dateien`) ist das Archiv: alle Dateien der drei Monate chronologisch, nach Monat gruppiert und nach
+  Kind filterbar. PDFs und Bilder öffnen im Browser, alles andere wird heruntergeladen, nie als Webseite angezeigt.
 * **Rechte:** wie überall – Kinder sehen die Dateien ihrer eigenen Kurse, Nachhilfe die ihrer Kinder, Eltern alle.
 * **Ablage:** `/data/files/<id>.<endung>` im Volume `schulblick-data` (nicht in der nächtlichen Sicherung; die
   Dateien lassen sich jederzeit neu aus dem Portal holen).

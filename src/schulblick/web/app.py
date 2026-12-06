@@ -183,13 +183,24 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "Content-Disposition": disposition, "Cache-Control": "private, max-age=3600"})
 
     @app.post("/datei/{att_id}/laden")
-    def attachment_request(att_id: int, request: Request, conn=Depends(get_conn)):
+    async def attachment_request(att_id: int, request: Request, conn=Depends(get_conn)):
         user = current_user(request, conn)
         if user is None:
             return RedirectResponse("/login", status_code=303)
         if attachment_for(conn, user, att_id) is not None:
             attachments.request_download(conn, att_id)
-        return RedirectResponse("/#dateien", status_code=303)
+        back = str((await request.form()).get("next") or "")
+        back = back if back.startswith("/dateien") else "/#dateien"
+        return RedirectResponse(back, status_code=303)
+
+    @app.get("/dateien", response_class=HTMLResponse)
+    def attachment_archive(request: Request, conn=Depends(get_conn)):
+        user = current_user(request, conn)
+        if user is None:
+            return RedirectResponse("/login", status_code=303)
+        archive = OverviewBuilder(conn, settings, user, None).archive(request.query_params.get("kind"))
+        return templates.TemplateResponse(request, "dateien.html", {
+            "user": user, "ar": archive, "version": __version__, "active": "dateien"})
 
     # -- portal access: retry and new credentials (parents only) ---------------------------
 

@@ -350,3 +350,9 @@ nav.jump.arranging .jump-links a:focus-visible { outline: 2px solid var(--chalk)
 .filechip.requested, .filechip.too_big { opacity: .75; }
 .filelist .topic { margin: 0; font-size: .86rem; color: var(--muted); }
 .hw .files { margin-top: 2px; }
+
+/* archive page */
+.archive-month h2 { font-size: 1.05rem; margin: 0 0 8px; }
+.archive-month .card.hw { padding-top: 4px; }
+nav.jump .jump-links a.on { background: var(--chalk); color: var(--surface); border-color: var(--chalk); }
+.blocks .archive-month .s .chip { margin-right: 4px; }
