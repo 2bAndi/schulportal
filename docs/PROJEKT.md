@@ -15,7 +15,7 @@ Schulblick ist eine private Familien-Web-App. Sie meldet sich mit dem **Elternko
 
 - **Eltern** (Papa, Mama) sehen alle drei Kinder.
 - **Kinder** (Ben G8a, Boje G5b, Carlotta „Lotte“ G5c) sehen nur ihre eigenen Einträge, im gleichen Aufbau.
-- **Nachhilfe** (Melissa) sieht nur Hausaufgaben, Arbeiten und Kalender von Boje und Lotte.
+- **Nachhilfe** (Melissa) sieht nur Hausaufgaben, Arbeiten, Stundenpläne und Kalender von Ben, Boje und Lotte.
 - Dazu kommt ein gemeinsamer **Familienkalender**, in den alle eintragen können.
 
 Gestartet im Oktober 2026 mit der Frage, ob das Schulportal eine Schnittstelle hat. Es gibt keine offizielle, nur
@@ -87,7 +87,7 @@ Schulportal Hessen ──(Elternkonto, httpx)──► worker ──► SQLite �
 | `ben` | Ben | Kind |
 | `boje` | Boje | Kind |
 | `lotte` | Carlotta | Kind |
-| `melissa` | Melissa (Nachhilfe) | Nachhilfe, nur Boje und Carlotta |
+| `melissa` | Melissa (Nachhilfe) | Nachhilfe für Ben, Boje und Carlotta |
 
 Passwörter liegen nur als argon2-Hash vor und lassen sich **nicht** auslesen. Ein vergessenes Passwort wird neu
 gesetzt (siehe unten). 2FA ist für alle abgeschaltet (`require_totp_for_parents = false`).
@@ -146,6 +146,7 @@ Auf dem Server: `sudo cp -r /tmp/schulblick-neu/* /opt/schulblick/ && cd /opt/sc
 | 02.11.2026 | Blöcke einklappbar und per Sprungmarken umsortierbar, gespeichert pro Konto |
 | 12.11.2026 | Nach abgelehnten Zugangsdaten alle 4 h ein neuer Versuch; Eltern können neu anstoßen oder Zugangsdaten in der App ändern |
 | 02.11.2026 | Nachhilfe-Zugang für Melissa: Boje und Lotte; Hausaufgaben, Arbeiten, Stundenpläne, Kalender inkl. Familienterminen dieser Kinder; darf eigene Termine eintragen |
+| 06.12.2026 | Melissa unterrichtet jetzt auch Ben; ihr Zugang umfasst Ben, Boje und Lotte |
 
 ## 8. Verlauf
 
