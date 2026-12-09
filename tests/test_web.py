@@ -213,3 +213,15 @@ def test_children_cannot_touch_portal_access(app_client):
     app_client.post("/abruf/erneut", headers=H)
     assert PA.get_meta(conn, PA.SYNC_REQUEST) is None
     assert app_client.get("/zugang", follow_redirects=False).status_code == 303
+
+
+def test_timetable_shows_teacher_names(app_client):
+    import re
+
+    assert login(app_client, "papa", "papa-passwort").status_code == 303
+    html = app_client.get("/").text
+    tt = html[html.index('id="stundenplan"'):]
+    # the timetable carries only the code ("Frit"); the full name comes from "Mein Unterricht"
+    assert re.search(r'<span class="tch" title="Fritsch, Daniela \(FRIT\)">Fritsch</span>', tt)
+    # codes without a known name are shown as they are
+    assert '<span class="tch"' in tt

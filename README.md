@@ -47,7 +47,7 @@ alle Kinder, jedes Kind sieht nur seine eigenen Einträge, im gleichen Aufbau.
 | **Vertretungsplan** | *Vertretungsplan* | Nur Zeilen für die Klassen der Kinder; „falls belegt“, wenn die Kurswahl unklar ist |
 | **Nachrichten** | *Nachrichten* (verschlüsselt) | Die letzten 5 Tage mit Text, zugeordnet über die Empfängergruppen |
 | **Anwesenheit** | *Mein Unterricht* → Anwesenheiten | Entschuldigt, fehlend, verspätet (Anzahl und Minuten), offene Entschuldigungen; „pro Fach“ zeigt sie je Kurs und nimmt aufgeklappt die ganze Breite ein |
-| **Stundenplan** | *Stundenplan* | Klassenplan; Religion bzw. Ethik wird aus den Kursen des Kindes erkannt |
+| **Stundenplan** | *Stundenplan* | Klassenplan mit Fach, Lehrkraft und Raum; Religion bzw. Ethik wird aus den Kursen des Kindes erkannt. Das Portal liefert nur das Kürzel der Lehrkraft; den Namen ergänzt Schulblick aus *Mein Unterricht* und den Kursmappen (Kürzel und voller Name als Tooltip) |
 | **Dateien** | *Mein Unterricht* → Kursmappen | Anhänge der Lehrkräfte (Arbeitsblätter, Fotos, PDFs) bei der Hausaufgabe und im Block „Dateien“, siehe [unten](#dateien-aus-den-kursmappen) |
 | **Neu seit dem letzten Besuch** | alle Bereiche | Neue oder geänderte Einträge sind mit *neu* markiert |
 | **Abrufstatus** | – | Eltern sehen, wann jeder Bereich zuletzt abgerufen wurde und ob Fehler auftraten |

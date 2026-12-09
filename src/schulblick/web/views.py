@@ -576,8 +576,22 @@ class OverviewBuilder:
             })
         return out
 
+    def _teacher_names(self) -> dict[str, tuple[str, str]]:
+        """Teacher code (lower case) -> (surname, "Surname, First name"), from the courses in "Mein Unterricht"
+        of all children; the timetable itself only carries the code."""
+        out: dict[str, tuple[str, str]] = {}
+        meta = self.conn.execute("SELECT value FROM meta WHERE key='teacher_names'").fetchone()
+        for code, full in (db.loads(meta["value"], {}) if meta else {}).items():  # from the course folders
+            out[code.strip().lower()] = (full.split(",")[0].strip(), full.strip())
+        for r in self.conn.execute("SELECT teacher_code, teacher_name FROM courses "
+                                   "WHERE teacher_code != '' AND teacher_name != ''"):
+            full = r["teacher_name"].strip()
+            out[r["teacher_code"].strip().lower()] = (full.split(",")[0].strip(), full)
+        return out
+
     def _timetables(self, kids: list[Kid]) -> list[dict]:
         out = []
+        teachers = self._teacher_names()
         for kid in kids:
             row = self.conn.execute("SELECT * FROM timetables WHERE child_id=?", (kid.id,)).fetchone()
             if not row:
@@ -586,7 +600,7 @@ class OverviewBuilder:
             norms = {r["norm"] for r in self.conn.execute("SELECT norm FROM courses WHERE child_id=?", (kid.id,))}
             rows = []
             for hour, cells in zip(data.get("hours", []), data.get("grid", [])):
-                rendered = [self._cell(cell, norms) for cell in cells]
+                rendered = [self._cell(cell, norms, teachers) for cell in cells]
                 rows.append({"hour": hour, "cells": rendered})
             # merge consecutive identical hours into double lessons for display
             merged: list[dict] = []
@@ -601,7 +615,7 @@ class OverviewBuilder:
         return out
 
     @staticmethod
-    def _cell(cell: list[dict], norms: set[str]) -> dict:
+    def _cell(cell: list[dict], norms: set[str], teachers: dict[str, tuple[str, str]] | None = None) -> dict:
         lessons = []
         for lesson in cell:
             code = lesson.get("code", "")
@@ -609,8 +623,11 @@ class OverviewBuilder:
             prefix_s = prefix.group(0) if prefix else code
             hint = CHOICE_HINTS.get(prefix_s)
             mine = bool(hint and any(n.startswith(hint) for n in norms))
+            t_code = (lesson.get("teacher") or "").strip()
+            surname, full = (teachers or {}).get(t_code.lower(), (t_code, ""))
             lessons.append({"code": code, "name": SUBJECTS.get(prefix_s, code), "room": lesson.get("room", ""),
-                            "teacher": lesson.get("teacher", ""), "mine": mine})
+                            "teacher": t_code, "teacher_name": surname,
+                            "teacher_full": f"{full} ({t_code.upper()})" if full else t_code, "mine": mine})
         if len(lessons) > 1 and any(l["mine"] for l in lessons):
             lessons = [l for l in lessons if l["mine"]]
             options = False

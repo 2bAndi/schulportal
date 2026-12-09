@@ -252,7 +252,7 @@
       <tbody>
       {% for r in t.rows %}
         <tr><td>{{ r.hours[0].no }}{% if r.hours|length > 1 %}–{{ r.hours[-1].no }}{% endif %}<br>{{ r.hours[0].start }}</td>
-        {% for c in r.cells %}<td class="{{ 'opt' if c.options }}">{% for l in c.lessons %}<span class="l"><b title="{{ l.code }}">{{ l.name }}</b><span class="r">{{ l.room }}</span></span>{% endfor %}</td>{% endfor %}</tr>
+        {% for c in r.cells %}<td class="{{ 'opt' if c.options }}">{% for l in c.lessons %}<span class="l"><b title="{{ l.code }}">{{ l.name }}</b>{% if l.teacher_name %}<span class="tch" title="{{ l.teacher_full }}">{{ l.teacher_name }}</span>{% endif %}<span class="r">{{ l.room }}</span></span>{% endfor %}</td>{% endfor %}</tr>
       {% endfor %}
       </tbody>
     </table></div>

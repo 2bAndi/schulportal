@@ -92,6 +92,15 @@ def remember_folders(conn: sqlite3.Connection, folders: list[tuple[str, str]]) -
                  "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(sorted(set(folders))),))
 
 
+def remember_teachers(conn: sqlite3.Connection, found: dict[str, str]) -> None:
+    """Teacher names seen in course folders (code -> "Surname, First name"); used for the timetable."""
+    row = conn.execute("SELECT value FROM meta WHERE key='teacher_names'").fetchone()
+    known = json.loads(row["value"]) if row else {}
+    known.update(found)
+    conn.execute("INSERT INTO meta(key, value) VALUES('teacher_names', ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(known, ensure_ascii=False),))
+
+
 class AttachmentSync:
     def __init__(self, settings, conn: sqlite3.Connection, client) -> None:
         self.s = settings
@@ -108,8 +117,10 @@ class AttachmentSync:
         n_files = 0
         names = {(r["child_id"], r["book_id"]): r["name"]
                  for r in self.conn.execute("SELECT child_id, book_id, name FROM courses")}
+        teachers: dict[str, str] = {}
         for child_id, book_id in folders:
             folder = P.parse_course_folder(self.client.course_folder_html(book_id, child_id))
+            teachers.update(folder.teachers)
             course = names.get((child_id, book_id)) or folder.course
             for entry in folder.entries:
                 if entry.lesson_date and entry.lesson_date < oldest:
@@ -126,6 +137,8 @@ class AttachmentSync:
                         (child_id, book_id, entry.entry_id, course, P.iso(entry.lesson_date), entry.topic, f.name,
                          f.ext, f.size_label, f.size_est, now, now),
                     )
+        if teachers:
+            remember_teachers(self.conn, teachers)
         return len(folders), n_files
 
     # -- downloading --------------------------------------------------------------------

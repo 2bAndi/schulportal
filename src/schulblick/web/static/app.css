@@ -162,6 +162,7 @@ td.date { font-family: var(--f-mono); font-size: .82rem; white-space: nowrap; fo
 .tt .l { display: block; }
 .tt .l b { font-weight: 700; }
 .tt .r { display: block; font: 400 .68rem var(--f-mono); color: var(--muted); }
+.tt .tch { display: block; font-size: .72rem; color: var(--ink-soft, var(--muted)); line-height: 1.2; }
 .tt .opt { color: var(--muted); }
 
 /* status */

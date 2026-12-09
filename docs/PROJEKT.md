@@ -151,6 +151,7 @@ Auf dem Server: `sudo cp -r /tmp/schulblick-neu/* /opt/schulblick/ && cd /opt/sc
 | 02.11.2026 | Nachhilfe-Zugang für Melissa: Boje und Lotte; Hausaufgaben, Arbeiten, Stundenpläne, Kalender inkl. Familienterminen dieser Kinder; darf eigene Termine eintragen |
 | 06.12.2026 | Melissa unterrichtet jetzt auch Ben; ihr Zugang umfasst Ben, Boje und Lotte |
 | 06.12.2026 | Dateien aus den Kursmappen: 25 MB/Datei, 1 GB gesamt |
+| 09.12.2026 | Stundenplan zeigt die Lehrkraft (Nachname; voller Name und Kürzel als Tooltip) |
 | 06.12.2026 | Übersicht zeigt Dateien der letzten 10 Tage; Archiv (Reiter „Dateien“) die letzten 3 Monate chronologisch; alles darin gespeichert, Älteres gelöscht |
 
 ## 8. Verlauf

@@ -24,6 +24,7 @@ def test_parse_course_folder():
         ("Arbeitsblatt_Saeuren.pdf", "pdf", "240,40 KB"), ("Tafelbild 25.11.png", "png", "1,20 MB")]
     assert first.files[0].size_est == int(240.40 * 1024)
     assert folder.entries[1].files[0].size_est > A.MAX_FILE
+    assert folder.teachers == {"DEMI": "Demir, Selin"}
 
 
 def test_folder_links_skip_previous_half_year():
@@ -128,6 +129,8 @@ def test_new_entry_marks_folder_dirty(env):
     Syncer(settings, conn, FixtureClient(FIX)).run(("attachments",))
     assert conn.execute("SELECT value FROM meta WHERE key=?", (A.DIRTY,)).fetchone() is None
     assert conn.execute("SELECT COUNT(*) FROM attachments WHERE book_id='6565'").fetchone()[0] == 3
+    # the folder also names its teacher; the timetable uses it for codes without a current entry
+    assert "Demir, Selin" in conn.execute("SELECT value FROM meta WHERE key='teacher_names'").fetchone()[0]
     # unchanged entries: nothing to read on the next run
     Syncer(settings, conn, FixtureClient(FIX)).run(("lessons",))
     assert conn.execute("SELECT value FROM meta WHERE key=?", (A.DIRTY,)).fetchone() is None

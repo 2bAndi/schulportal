@@ -243,6 +243,17 @@ class CourseFolder:
     book_id: str
     course: str
     entries: list[FolderEntry]
+    teachers: dict[str, str] = field(default_factory=dict)  # code -> "Surname, First name"
+
+
+def teachers_in(tree: Node) -> dict[str, str]:
+    """Every "Surname, First name (CODE)" the page carries in a title attribute (teacher buttons)."""
+    out: dict[str, str] = {}
+    for node in tree.css("[title]"):
+        m = _TEACHER_TITLE.match((node.attributes.get("title") or "").strip())
+        if m:
+            out[m.group("code").strip()] = m.group("name").strip()
+    return out
 
 
 def size_to_bytes(label: str) -> int | None:
@@ -288,7 +299,7 @@ def parse_course_folder(html: str) -> CourseFolder:
         topic = node_text(row.css_first(".thema")) or node_text(row.css_first("b")) or node_text(row.css_first("strong"))
         entries.append(FolderEntry(entry_id=row.attributes.get("data-entry") or "", lesson_date=lesson_date,
                                    topic=topic[:200], files=files))
-    return CourseFolder(book_id=book, course=course, entries=entries)
+    return CourseFolder(book_id=book, course=course, entries=entries, teachers=teachers_in(tree))
 
 
 _LEADING_INT = re.compile(r"^\s*(\d+)")
